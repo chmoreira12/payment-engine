@@ -31,7 +31,11 @@ Java 21, Spring Boot, Maven, Spring Data JPA, Spring Kafka, Flyway, Angular, Typ
 
 The commit history is intentionally incremental: each commit should introduce one coherent concern using Conventional Commits. Review the associated tests and architecture decisions alongside each change.
 
-See [architecture](docs/architecture/overview.md) and [business rules](docs/business-rules/payment-processing.md) as they are introduced.
+See [architecture](docs/architecture/overview.md), [business rules](docs/business-rules/payment-processing.md) and [event contracts](docs/event-contracts/payment-events-v1.md).
+
+## Continuing development in a new session
+
+Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/continuity/current-state.md). Inspect the live branch, recent commits and validation evidence before resuming work. Update the checkpoint after each meaningful implementation batch.
 
 ## Running the project
 
