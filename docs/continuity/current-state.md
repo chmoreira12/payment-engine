@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: d80aa27c3d37df6067396a74edfb245d9984b780
+Latest implementation/test commit: 5ac218573d1148a8ed2fc68852198ce89a0eb3c1
 Latest documentation: this batch (inspect HEAD for documentation commit).
 Read [AGENTS.md](../../AGENTS.md) first. Inspect actual HEAD, commits and CI before making changes.
 
@@ -24,6 +24,7 @@ A small but technically substantial financial payment engine for the owner's por
 - c7d1b9510e3e4ed77b63d53d757de416ac443b0c — V3 retry state, OutboxRelayRepository, publisher, worker, scheduler and bounded Kafka settings.
 - 199a9a88d1108e66b875ff7a2c0a19d1eba88dc8 — real Kafka and PostgreSQL relay tests (delivery, simulated missing ack, rollback/redelivery and concurrent workers).
 - d80aa27c3d37df6067396a74edfb245d9984b780 — JaCoCo 0.8.13 in both Maven POMs, CI coverage artifact upload.
+- 5ac218573d1148a8ed2fc68852198ce89a0eb3c1 — fix compile ambiguity in AssertJ call by assigning TransactionTemplate result to explicit enum before asserting.
 
 ## Decisions
 
@@ -44,7 +45,10 @@ A small but technically substantial financial payment engine for the owner's por
 - Payment integration test commit: run 49685584779: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685584779).
 - Relay implementation: run 49686240522: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49686240522)
 - Relay tests: run 49686306513: completed, conclusion failure (https://github.com/chmoreira12/payment-engine/actions/runs/49686306513)
-- JaCoCo and latest full suite: run 49686340120: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686340120)
+- JaCoCo commit: run 49686340120: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686340120)
+- Relay test CI 49686306513 failed to compile PaymentServiceApplicationTest: ambiguous assertThat(tx.execute(...)) overload. The transaction-processor job passed. Fixed in 5ac2185; no runtime result for those new tests was produced by the failed run.
+- Latest corrected full suite and coverage: run 49686475682: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686475682)
+- No coverage percentages measured yet; obtain actual artifacts from successful CI.
 - No Maven/Docker execution directly in this chat runtime; rely on actual CI evidence. Inspect latest run and coverage artifacts before claiming success.
 - No payment settlement, financial concurrency, fault recovery, load testing or public deployment verified.
 
