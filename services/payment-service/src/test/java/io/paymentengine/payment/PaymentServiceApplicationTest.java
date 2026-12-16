@@ -1,6 +1,22 @@
 package io.paymentengine.payment;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import io.paymentengine.payment.outbox.OutboxRelayRepository;
+import io.paymentengine.payment.outbox.OutboxRelayWorker;
+import io.paymentengine.payment.outbox.OutboxPublisher;
+import io.paymentengine.payment.outbox.OutboxPublishException;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.time.Instant;
 import io.paymentengine.payment.application.PaymentService;
 import io.paymentengine.payment.domain.PaymentCommand;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -55,8 +71,34 @@ class PaymentServiceApplicationTest {
         registry.add("spring.kafka.bootstrap-servers", kafka::getBootstrapServers);
     }
 
+    private static final String REQUEST_TOPIC = "payments.requested.v1";
+
+    @BeforeAll
+    static void provisionRequestTopic() throws Exception {
+        try (var admin = Admin.create(Map.of(
+                AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()))) {
+            admin.createTopics(List.of(new NewTopic(REQUEST_TOPIC, 3, (short) 1)))
+                    .all().get(30, TimeUnit.SECONDS);
+        }
+    }
+
     @Autowired
     private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void clearPaymentRows() {
+        jdbc.update("DELETE FROM payment_outbox");
+        jdbc.update("DELETE FROM payments");
+    }
+
+    @Autowired
+    private OutboxRelayWorker relay;
+
+    @Autowired
+    private OutboxRelayRepository relayRepository;
+
+    @Autowired
+    private OutboxPublisher publisher;
 
     @Test
     void connectsToRealPostgresAndKafka() throws Exception {
@@ -190,6 +232,144 @@ class PaymentServiceApplicationTest {
         })).isInstanceOf(IllegalStateException.class).hasMessage("deliberate rollback");
         assertThat(paymentCount(key)).isZero();
         assertThat(outboxCount(key)).isZero();
+    }
+
+    private UUID enqueue() {
+        var payment = service.submit("local-demo", UUID.randomUUID().toString(),
+                PaymentCommand.from(SOURCE, DESTINATION, "10.00", "BRL"));
+        return jdbc.queryForObject("select event_id from payment_outbox where payment_id = ?",
+                UUID.class, payment.getId());
+    }
+
+    private boolean isPublished(UUID eventId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select published_at is not null from payment_outbox where event_id = ?",
+                Boolean.class, eventId));
+    }
+
+    private List<ConsumerRecord<String, String>> recordsFor(UUID eventId, int expected) {
+        var records = new ArrayList<ConsumerRecord<String, String>>();
+        try (var consumer = new KafkaConsumer<String, String>(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "relay-test-" + UUID.randomUUID(),
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false))) {
+            consumer.assign(IntStream.range(0, 3)
+                    .mapToObj(partition -> new TopicPartition(REQUEST_TOPIC, partition)).toList());
+            consumer.seekToBeginning(consumer.assignment());
+            Instant deadline = Instant.now().plusSeconds(15);
+            while (records.size() < expected && Instant.now().isBefore(deadline)) {
+                consumer.poll(Duration.ofMillis(300)).forEach(record -> {
+                    if (record.value().contains(eventId.toString())) {
+                        records.add(record);
+                    }
+                });
+            }
+        }
+        return records;
+    }
+
+    @Test
+    void publishesStoredEventWithSourceAccountKeyAndMarksItOnlyAfterAck() {
+        UUID eventId = enqueue();
+        assertThat(isPublished(eventId)).isFalse();
+
+        assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+        assertThat(isPublished(eventId)).isTrue();
+        assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.EMPTY);
+
+        var records = recordsFor(eventId, 1);
+        assertThat(records).hasSize(1);
+        assertThat(records.getFirst().key()).isEqualTo(SOURCE.toString());
+        assertThat(records.getFirst().value()).isEqualTo(jdbc.queryForObject(
+                "select payload::text from payment_outbox where event_id = ?", String.class, eventId));
+    }
+
+    @Test
+    void unconfirmedPublicationIsDeferredAndCanBeRetried() {
+        UUID eventId = enqueue();
+        var failingWorker = new OutboxRelayWorker(relayRepository, event -> {
+            throw new OutboxPublishException(new IllegalStateException("simulated missing acknowledgement"));
+        });
+        var tx = new TransactionTemplate(transactionManager);
+
+        assertThat(tx.execute(status -> failingWorker.relayNext()))
+                .isEqualTo(OutboxRelayWorker.Result.DEFERRED);
+        assertThat(isPublished(eventId)).isFalse();
+        assertThat(jdbc.queryForObject("select failure_count from payment_outbox where event_id = ?",
+                Long.class, eventId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject(
+                "select next_attempt_at > now() from payment_outbox where event_id = ?",
+                Boolean.class, eventId)).isTrue();
+
+        jdbc.update("update payment_outbox set next_attempt_at = now() - interval '1 second' where event_id = ?",
+                eventId);
+        assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+        assertThat(isPublished(eventId)).isTrue();
+        assertThat(recordsFor(eventId, 1)).hasSize(1);
+    }
+
+    @Test
+    void rollbackAfterBrokerAckRedeliversTheSameEventIdentity() {
+        UUID eventId = enqueue();
+        // Construct a worker directly so the test owns its transaction.
+        var worker = new OutboxRelayWorker(relayRepository, publisher);
+        var tx = new TransactionTemplate(transactionManager);
+
+        tx.executeWithoutResult(status -> {
+            assertThat(worker.relayNext()).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+            assertThat(isPublished(eventId)).isTrue();
+            status.setRollbackOnly();
+        });
+
+        assertThat(isPublished(eventId)).isFalse();
+        assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+        assertThat(isPublished(eventId)).isTrue();
+        var records = recordsFor(eventId, 2);
+        assertThat(records).hasSize(2);
+        assertThat(records.get(0).value()).isEqualTo(records.get(1).value());
+        assertThat(records.get(0).key()).isEqualTo(records.get(1).key());
+    }
+
+    @Test
+    void concurrentWorkersSkipLockedRowsInsteadOfPublishingTheSameRow() throws Exception {
+        UUID first = enqueue();
+        UUID second = enqueue();
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+
+        var holdingWorker = new OutboxRelayWorker(relayRepository, event -> {
+            locked.countDown();
+            try {
+                if (!release.await(15, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting for competing worker");
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(ex);
+            }
+            publisher.publish(event);
+        });
+
+        var executor = Executors.newSingleThreadExecutor();
+        try {
+            var held = executor.submit(() -> new TransactionTemplate(transactionManager)
+                    .execute(status -> holdingWorker.relayNext()));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+            release.countDown();
+            assertThat(held.get(20, TimeUnit.SECONDS)).isEqualTo(OutboxRelayWorker.Result.PUBLISHED);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+
+        assertThat(isPublished(first)).isTrue();
+        assertThat(isPublished(second)).isTrue();
+        assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.EMPTY);
+        assertThat(recordsFor(first, 1)).hasSize(1);
+        assertThat(recordsFor(second, 1)).hasSize(1);
     }
 
     @LocalServerPort
