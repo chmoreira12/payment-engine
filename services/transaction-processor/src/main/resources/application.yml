@@ -2,6 +2,35 @@ spring:
   application:
     name: transaction-processor
 
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/ledger}
+    username: ${DB_USERNAME:ledger_app}
+    password: ${LEDGER_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: transaction-processor-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+    admin:
+      auto-create: false
+
 server:
   port: ${SERVER_PORT:8082}
 
