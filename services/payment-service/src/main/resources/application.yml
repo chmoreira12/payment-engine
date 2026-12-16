@@ -42,7 +42,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info}
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoint:
     health:
       show-details: never
@@ -58,3 +64,7 @@ payment:
     scheduler:
       enabled: ${OUTBOX_SCHEDULER_ENABLED:true}
       delay-ms: ${OUTBOX_DELAY_MS:1000}
+
+paymentengine:
+  metrics:
+    enabled: ${METRICS_ENABLED:false}

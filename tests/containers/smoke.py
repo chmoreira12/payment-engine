@@ -53,6 +53,8 @@ def main():
     assert request("/missing-file.js")[0] == 404
     for prefix in ("/payment-api", "/ledger-api"):
         assert api(prefix + "/actuator/health/readiness")["status"] == "UP"
+        assert request(prefix + "/actuator/prometheus")[0] == 404
+        assert request(prefix + "/actuator/env")[0] == 404
     assert request("/payment-api/api/v1/payments")[0] == 401
     assert request("/ledger-api/api/v1/accounts")[0] == 401
 
