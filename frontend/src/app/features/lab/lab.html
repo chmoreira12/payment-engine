@@ -6,20 +6,42 @@
     <p class="muted">Send identical payment requests with one idempotency key. Verify the accepted identity, terminal projection, authoritative ledger, journal pair and balance changes.</p>
     <div class="metrics"><div><small>HTTP requests</small><strong>{{ count }}</strong></div><div><small>Max in flight</small><strong>{{ concurrency }}</strong></div><div><small>Fixed amount</small><strong>R$ 1,00</strong></div></div>
     <p class="muted">Expected evidence on a fresh stack: 12 confirmed acceptances, one payment ID, one debit/credit journal pair, source R$ 999,00 and destination R$ 1,00. These are acceptance criteria, not measured results.</p>
+  </section>
+  <section class="panel">
+    <h2>02 / Balance contention</h2>
+    <p class="muted">Submit distinct payment intents against the same source account. Verify that insufficient funds prevent overspending.</p>
+    <div class="metrics"><div><small>Distinct payments</small><strong>{{ contentionCount }}</strong></div><div><small>Max in flight</small><strong>{{ contentionConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 100,00</strong></div></div>
+    <p class="muted">Expected on a fresh stack: 10 completed, 90 rejected for insufficient funds, 10 balanced journal pairs, source R$ 0,00 and destination R$ 1.000,00. These are acceptance criteria, not observed data.</p>
+  </section>
+  <section class="panel">
+    <h2>Run one experiment</h2>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (runKey(); as key) {
       <div class="notice"><strong>Run identity reserved</strong><p class="identifier">{{ key }}</p><p class="muted">A new run is blocked in this tab. Leaving the page stops observation, not already accepted payments. Use <a routerLink="/transactions">Transactions</a> or <a routerLink="/events">Event Monitor</a> to investigate. Closing the tab loses this local record; it does not reset balances.</p></div>
     } @else {
       <label class="consent"><input type="checkbox" #ack (change)="consent.set(ack.checked)" [disabled]="!enabled() || busy() || checking()"> I confirm this is a fresh, idle, disposable fictional stack.</label>
-      <button class="primary" type="button" (click)="run(ack.checked)" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">{{ busy() ? 'Running…' : 'Run idempotency experiment' }}</button>
+      <div class="heading">
+        <button class="primary" type="button" (click)="run(ack.checked, 'idempotency')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run idempotency experiment</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'contention')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run balance contention</button>
+      </div>
     }
-    @if (busy()) { <p class="muted" role="status">Checking prerequisites, submitting bounded requests and observing settlement…</p> }
+    @if (busy()) { <p class="muted" role="status">{{ mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
   </section>
   @if (result(); as report) {
     <section class="panel">
-      <div class="heading"><h2>Observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
+      <div class="heading"><h2>{{ mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
       <p>{{ report.message }}</p>
       <div class="metrics"><div><small>Attempt results</small><strong>{{ report.attempts.length }}</strong></div><div><small>Submission window</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
+      @if (contentionResult(); as observed) {
+        <div class="metrics">
+          <div><small>Completed</small><strong>{{ observed.completed ?? '—' }}</strong></div>
+          <div><small>Rejected</small><strong>{{ observed.rejected ?? '—' }}</strong></div>
+          <div><small>Source balance</small><strong>{{ observed.sourceBalance === null ? '—' : money(observed.sourceBalance) }}</strong></div>
+          <div><small>Destination balance</small><strong>{{ observed.destinationBalance === null ? '—' : money(observed.destinationBalance) }}</strong></div>
+          <div><small>Terminal projection observed</small><strong>{{ observed.settlementMs === null ? '—' : observed.settlementMs + ' ms' }}</strong></div>
+        </div>
+        <p class="muted">Terminal observation includes submission and polling delay. Verification reads each authoritative ledger result and both statement sides; incomplete evidence is not a pass.</p>
+      }
       @if (report.paymentId) { <p class="muted">Payment ID</p><p class="identifier">{{ report.paymentId }}</p> }
       @if (report.journalId) { <p class="muted">Journal ID</p><p class="identifier">{{ report.journalId }}</p> }
       @if (report.attempts.length) {
@@ -32,5 +54,5 @@
       <p class="muted">Client-observed timings include the HTTP and proxy path. This is not a benchmark, and absence of a response is not financial rejection.</p>
     </section>
   }
-  <section class="panel"><h2>Next experiments</h2><p class="muted">Distinct concurrent payments, balance contention and measured throughput are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
+  <section class="panel"><h2>Next experiments</h2><p class="muted">Additional asynchronous processing and measured throughput scenarios are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
 </section>

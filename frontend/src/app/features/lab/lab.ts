@@ -1,10 +1,13 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, Observable } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PaymentApi } from '../../core/api/payment-api.service';
 import { CONCURRENCY, ExperimentResult, IdempotencyExperiment, REQUEST_COUNT } from './idempotency-experiment';
+
+import { BalanceContention, ContentionResult, CONTENTION_COUNT, CONTENTION_CONCURRENCY } from './balance-contention';
+import { formatBrl } from '../../core/api/money';
 
 @Component({
   selector: 'pe-lab',
@@ -16,6 +19,7 @@ export class Lab {
   private readonly auth = inject(AuthService);
   private readonly api = inject(PaymentApi);
   private readonly experiment = inject(IdempotencyExperiment);
+  private readonly contention = inject(BalanceContention);
   private readonly destroyRef = inject(DestroyRef);
   private readonly storageKey = 'payment-engine.lab.v1.' + this.auth.session()?.subject;
   readonly enabled = signal(false);
@@ -25,7 +29,12 @@ export class Lab {
   readonly error = signal('');
   readonly runKey = signal<string | null>(null);
   readonly result = signal<ExperimentResult | null>(null);
+  readonly contentionResult = signal<ContentionResult | null>(null);
+  readonly mode = signal<'idempotency' | 'contention'>('idempotency');
   readonly count = REQUEST_COUNT;
+  readonly contentionCount = CONTENTION_COUNT;
+  readonly contentionConcurrency = CONTENTION_CONCURRENCY;
+  readonly money = formatBrl;
   readonly concurrency = CONCURRENCY;
 
   constructor() {
@@ -38,10 +47,12 @@ export class Lab {
     });
   }
 
-  run(acknowledged: boolean): void {
+  run(acknowledged: boolean, mode: 'idempotency' | 'contention' = 'idempotency'): void {
     if (!acknowledged || !this.auth.operator() || !this.auth.token() || !this.enabled()
         || this.checking() || this.busy() || this.runKey() || this.error()) return;
     this.result.set(null);
+    this.contentionResult.set(null);
+    this.mode.set(mode);
     this.busy.set(true);
     let key: string;
     try { key = crypto.randomUUID(); }
@@ -50,12 +61,18 @@ export class Lab {
       this.busy.set(false);
       return;
     }
-    this.experiment.run(key, () => {
+    const reserve = () => {
       if (sessionStorage.getItem(this.storageKey) !== null) throw new Error('Run already reserved');
       sessionStorage.setItem(this.storageKey, key);
       this.runKey.set(key);
-    }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
-      next: result => this.result.set(result),
+    };
+    const execution: Observable<ExperimentResult> = mode === 'contention'
+      ? this.contention.run(key, reserve) : this.experiment.run(key, reserve);
+    execution.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
+      next: result => {
+        this.result.set(result);
+        if (mode === 'contention') this.contentionResult.set(result as ContentionResult);
+      },
       error: () => this.error.set('Experiment interrupted. Acceptance may be unconfirmed; inspect history before further work.'),
     });
   }
