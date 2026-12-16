@@ -1,5 +1,7 @@
 package io.paymentengine.processor.outbox;
 
+import io.paymentengine.processor.observability.PaymentTracing;
+
 import io.paymentengine.processor.domain.ProcessingResult;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -31,10 +33,10 @@ public class OutcomeOutboxRepository {
                         : Map.of("reasonCode", result.reason().name()));
         jdbc.update("""
                 INSERT INTO outcome_outbox
-                    (event_id, payment_id, event_type, topic, event_key, payload, created_at)
-                VALUES (?, ?, ?, 'payments.outcomes.v1', ?, CAST(? AS jsonb), ?)
+                    (event_id, payment_id, event_type, topic, event_key, payload, created_at, traceparent)
+                VALUES (?, ?, ?, 'payments.outcomes.v1', ?, CAST(? AS jsonb), ?, ?)
                 """, event.eventId(), event.paymentId(), event.eventType(),
                 event.paymentId().toString(), mapper.writeValueAsString(event),
-                Timestamp.from(event.occurredAt()));
+                Timestamp.from(event.occurredAt()), PaymentTracing.currentTraceparent());
     }
 }

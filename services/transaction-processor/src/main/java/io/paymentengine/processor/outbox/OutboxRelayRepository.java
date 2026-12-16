@@ -17,7 +17,7 @@ public class OutboxRelayRepository {
 
     public Optional<OutboxEvent> lockNextDueEvent() {
         return jdbc.query("""
-                SELECT event_id, topic, event_key, payload::text AS payload
+                SELECT event_id, topic, event_key, payload::text AS payload, traceparent
                 FROM outcome_outbox
                 WHERE published_at IS NULL AND next_attempt_at <= now()
                 ORDER BY next_attempt_at, created_at, event_id
@@ -25,7 +25,7 @@ public class OutboxRelayRepository {
                 FOR UPDATE SKIP LOCKED
                 """, (rs, row) -> new OutboxEvent(
                 rs.getObject("event_id", UUID.class), rs.getString("topic"),
-                rs.getString("event_key"), rs.getString("payload"))).stream().findFirst();
+                rs.getString("event_key"), rs.getString("payload"), rs.getString("traceparent"))).stream().findFirst();
     }
 
     public void markPublished(UUID eventId) {
