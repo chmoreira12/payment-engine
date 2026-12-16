@@ -376,6 +376,44 @@ class TransactionProcessorApplicationTest {
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
+    @Autowired
+    private io.paymentengine.processor.operations.OutboxQueryService outcomeQuery;
+
+    @Test
+    void queriesOutcomeMetadataAndFiltersWithoutChangingFinancialState() {
+        var accounts = seed("1000.00");
+        var completed = instruction(accounts, "25.00");
+        var rejected = instruction(accounts, "1000.00");
+        processor.process(completed);
+        processor.process(rejected);
+
+        var pending = io.paymentengine.processor.operations.OutboxEventSnapshot.PublicationState.PENDING;
+        var retry = io.paymentengine.processor.operations.OutboxEventSnapshot.PublicationState.RETRY_PENDING;
+        var published = io.paymentengine.processor.operations.OutboxEventSnapshot.PublicationState.PUBLISHED;
+        var event = outcomeQuery.list(completed.paymentId(), pending, null, null, 0, 20).items().getFirst();
+        assertThat(event.eventType()).isEqualTo("PaymentCompleted");
+        assertThat(event.topic()).isEqualTo("payments.outcomes.v1");
+        assertThat(event.eventKey()).isEqualTo(completed.paymentId().toString());
+        assertThat(event.publishedAt()).isNull();
+        assertThat(outcomeQuery.find(event.eventId())).isEqualTo(event);
+
+        jdbc.update("UPDATE outcome_outbox SET failure_count = 2 WHERE payment_id = ?", rejected.paymentId());
+        var deferred = outcomeQuery.list(rejected.paymentId(), retry, null, null, 0, 20).items().getFirst();
+        assertThat(deferred.eventType()).isEqualTo("PaymentRejected");
+        assertThat(deferred.failureCount()).isEqualTo(2);
+        assertThat(deferred.nextAttemptAt()).isNotNull();
+        jdbc.update("UPDATE outcome_outbox SET published_at = now() WHERE payment_id = ?", rejected.paymentId());
+        var sent = outcomeQuery.list(rejected.paymentId(), published, null, null, 0, 20).items().getFirst();
+        assertThat(sent.eventId()).isEqualTo(deferred.eventId());
+        assertThat(sent.nextAttemptAt()).isNull();
+        assertThat(sent.failureCount()).isEqualTo(2);
+        assertThat(outcomeQuery.list(rejected.paymentId(), retry, null, null, 0, 20).items()).isEmpty();
+        assertThat(outcomeQuery.list(null, null, null, null, 0, 1).hasNext()).isTrue();
+        assertThatThrownBy(() -> outcomeQuery.find(UUID.randomUUID()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("975.00");
+    }
+
     @LocalServerPort
     private int port;
 
