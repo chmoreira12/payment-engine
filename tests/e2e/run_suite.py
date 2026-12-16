@@ -238,6 +238,44 @@ def ledger_database_recovery():
     print("PASS: verified original DLT request replay after ledger DB recovery settles once", flush=True)
 
 
+def read_api_acceptance():
+    def ledger_get(path):
+        with urllib.request.urlopen("http://127.0.0.1:8082" + path, timeout=10) as response:
+            return json.load(response)
+
+    first = http("/api/v1/payments?page=0&size=3")[1]
+    second = http("/api/v1/payments?page=1&size=3")[1]
+    last = http("/api/v1/payments?page=2&size=3")[1]
+    ids = [row["id"] for page in (first, second, last) for row in page["items"]]
+    assert len(ids) == len(set(ids)) == 7
+    assert first["totalElements"] == 7 and first["totalPages"] == 3
+    completed = http("/api/v1/payments?status=COMPLETED&size=100")[1]
+    rejected = http("/api/v1/payments?status=REJECTED&size=100")[1]
+    assert completed["totalElements"] == 6 and rejected["totalElements"] == 1
+    assert http("/api/v1/payments?accountId=" + SOURCE)[1]["totalElements"] == 7
+
+    accounts = ledger_get("/api/v1/accounts?size=20")
+    assert {row["id"] for row in accounts["items"]} == {SOURCE, DESTINATION}
+    assert ledger_get("/api/v1/accounts/" + SOURCE)["balance"] == "350.00"
+    assert ledger_get("/api/v1/accounts/" + DESTINATION)["balance"] == "650.00"
+    source = ledger_get("/api/v1/accounts/" + SOURCE + "/statement?direction=DEBIT&size=100")
+    destination = ledger_get("/api/v1/accounts/" + DESTINATION + "/statement?direction=CREDIT&size=100")
+    assert len(source["items"]) == len(destination["items"]) == 6
+    assert {row["journalId"] for row in source["items"]} == {row["journalId"] for row in destination["items"]}
+    assert {row["paymentId"] for row in source["items"]} == {row["id"] for row in completed["items"]}
+    opening = ledger_get("/api/v1/accounts/" + SOURCE + "/statement?direction=CREDIT")
+    assert len(opening["items"]) == 1 and opening["items"][0]["kind"] == "OPENING"
+    assert opening["items"][0]["amount"] == "1000.00"
+    assert ledger_get("/api/v1/operations/ledger/reconciliation")["consistent"] is True
+    for url in ("/api/v1/payments?size=101", "/api/v1/payments?from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z"):
+        try:
+            http(url)
+            raise AssertionError("Invalid pagination/date range was accepted")
+        except urllib.error.HTTPError as error:
+            assert error.code == 400
+    print("PASS: HTTP history pagination and filters, customer balances, ledger statements and reconciliation", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -251,6 +289,7 @@ def main():
         payment_database_recovery()
         commit_window_recovery(processor)
         ledger_database_recovery()
+        read_api_acceptance()
 
 
 if __name__ == "__main__":
