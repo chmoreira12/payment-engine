@@ -27,6 +27,11 @@ jobs:
       - name: Install dependencies
         run: |
           if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+      # Temporary read-only bridge to recover the public npm lockfile without a write token.
+      - name: Export generated lockfile
+        run: |
+          sha256sum package-lock.json
+          sed 's/^/LOCKFILE:/' package-lock.json
       - name: Production build
         run: npm run build
       - name: Unit tests
