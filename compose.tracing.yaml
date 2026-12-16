@@ -37,7 +37,7 @@ services:
     mem_limit: 512m
   grafana:
     volumes:
-      - ./infrastructure/tracing/tempo-datasource.yaml:/etc/grafana/provisioning/datasources/tempo.yaml:ro
+      - ./infrastructure/tracing/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - tempo
 volumes:
