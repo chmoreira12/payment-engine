@@ -50,6 +50,8 @@ management:
         enabled: true
 
 payment:
+  lab:
+    enabled: ${ENGINEERING_LAB_ENABLED:false}
   messaging:
     enabled: ${OUTCOME_CONSUMER_ENABLED:true}
   outbox:
