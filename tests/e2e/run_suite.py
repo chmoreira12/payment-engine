@@ -418,6 +418,82 @@ def concurrent_idempotency_acceptance():
           f"submission window {elapsed:.1f} ms, max request {max(ms for _, ms in results):.1f} ms", flush=True)
 
 
+def balance_contention_acceptance():
+    # Restore the seed distribution using a normal, audited payment, not SQL writes.
+    # The earlier scenarios remain in the journal; verify only this run's identities.
+    source = Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'"))
+    destination = Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'"))
+    assert source + destination == Decimal("1000.00") and destination > 0
+    _, funding = http("/api/v1/payments", {"sourceAccountId": DESTINATION,
+                      "destinationAccountId": SOURCE, "amount": format(destination, ".2f"),
+                      "currency": "BRL"}, "lab-funding-" + str(uuid.uuid4()))
+    await_status(funding["id"], "COMPLETED")
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "1000.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "0.00"
+    count_before = int(db("ledger-db", "SELECT count(*) FROM ledger_journal WHERE kind = 'PAYMENT'"))
+    auth_headers()
+    prefix = "contention-" + str(uuid.uuid4())
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": "100.00", "currency": "BRL"}
+
+    def submit(index):
+        started = time.monotonic()
+        status, payment = http("/api/v1/payments", body, f"{prefix}:{index}")
+        assert status == 202
+        return str(uuid.UUID(payment["id"])), (time.monotonic() - started) * 1000
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(submit, range(100)))
+    submission_ms = (time.monotonic() - started) * 1000
+    ids = {payment_id for payment_id, _ in results}
+    assert len(ids) == 100
+    # UUIDs above are parsed and canonicalized before use in this test-only SQL.
+    where = "payment_id IN (" + ",".join(f"'{value}'" for value in sorted(ids)) + ")"
+    deadline = time.monotonic() + 90
+    pending = set(ids)
+    completed = set()
+    rejected = set()
+    while pending:
+        assert time.monotonic() < deadline, f"{len(pending)} outcomes not observed"
+        # Read only the run's IDs, including when older history exists.
+        for payment_id in list(pending):
+            _, payment = http("/api/v1/payments/" + payment_id)
+            if payment["status"] == "PENDING":
+                continue
+            if payment["status"] == "COMPLETED":
+                assert payment["journalId"] and payment["reasonCode"] is None
+                completed.add(payment_id)
+            else:
+                assert payment["status"] == "REJECTED"
+                assert payment["reasonCode"] == "INSUFFICIENT_FUNDS" and payment["journalId"] is None
+                rejected.add(payment_id)
+            pending.remove(payment_id)
+        if pending:
+            time.sleep(0.5)
+    settlement_ms = (time.monotonic() - started) * 1000
+    assert len(completed) == 10 and len(rejected) == 90
+    assert db("payments-db", f"SELECT count(*) FROM payments WHERE caller_scope = 'local-demo' AND idempotency_key LIKE '{prefix}:%'") == "100"
+    assert db("payments-db", f"SELECT count(*) FROM payment_outbox WHERE {where}") == "100"
+    assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE {where} AND status = 'COMPLETED'") == "10"
+    assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE {where} AND status = 'REJECTED' AND reason_code = 'INSUFFICIENT_FUNDS'") == "90"
+    assert db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE {where}") == "100"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE {where}") == "10"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_entries WHERE {where}") == "20"
+    journal_ids = set(db("ledger-db", f"SELECT payment_id FROM ledger_journal WHERE {where}").splitlines())
+    assert journal_ids == completed
+    assert int(db("ledger-db", "SELECT count(*) FROM ledger_journal WHERE kind = 'PAYMENT'")) == count_before + 10
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "0.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "1000.00"
+    with urllib.request.urlopen(urllib.request.Request(
+            "http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation",
+            headers=auth_headers()), timeout=10) as response:
+        assert json.load(response)["consistent"]
+    print(f"PASS: balance contention: 100 distinct HTTP acceptances, 8 workers, 10 completed, 90 insufficient funds, "
+          f"10 journal pairs, balances 0.00/1000.00; submission {submission_ms:.1f} ms, "
+          f"terminal observation {settlement_ms:.1f} ms, max HTTP {max(ms for _, ms in results):.1f} ms", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -435,6 +511,7 @@ def main():
         event_monitor_acceptance()
         security_acceptance()
         concurrent_idempotency_acceptance()
+        balance_contention_acceptance()
 
 
 if __name__ == "__main__":
