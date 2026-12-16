@@ -43,7 +43,7 @@ jobs:
       - name: Verify topic partitions
         run: |
           set -e
-          for topic in payments.requested.v1 payments.outcomes.v1; do
+          for topic in payments.requested.v1 payments.outcomes.v1 payments.requested.v1.dlt payments.outcomes.v1.dlt; do
             description=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic "$topic")
             printf '%s\n' "$description"
             grep -Eq 'PartitionCount:[[:space:]]*3([[:space:]]|$)' <<< "$description"

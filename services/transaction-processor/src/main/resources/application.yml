@@ -20,6 +20,9 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
     consumer:
       group-id: transaction-processor-v1
       auto-offset-reset: earliest
@@ -32,6 +35,7 @@ spring:
       auto-create: false
 
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8082}
 
 management:
@@ -44,3 +48,7 @@ management:
       show-details: never
       probes:
         enabled: true
+
+processor:
+  messaging:
+    enabled: ${REQUEST_CONSUMER_ENABLED:true}

@@ -70,7 +70,7 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        for topic in payments.requested.v1 payments.outcomes.v1; do
+        for topic in payments.requested.v1 payments.outcomes.v1 payments.requested.v1.dlt payments.outcomes.v1.dlt; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
     restart: "no"
