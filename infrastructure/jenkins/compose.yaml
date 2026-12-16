@@ -1,0 +1,11 @@
+name: payment-engine-jenkins
+services:
+  jenkins:
+    image: jenkins/jenkins:2.580.3-jdk21
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+    # The controller has no Docker socket and no privileged container.
+volumes:
+  jenkins-home:
