@@ -7,8 +7,10 @@ on:
       - 'tests/load/**'
       - 'compose.resources-*.yaml'
       - 'compose.outbox-tuned.yaml'
-      - 'services/**/Dockerfile'
-      - 'services/**/OutboxRelayScheduler.java'
+      - 'services/**'
+      - 'frontend/**'
+      - 'compose.yaml'
+      - 'compose.apps.yaml'
       - '.github/workflows/load-ci.yml'
   workflow_dispatch:
 
@@ -16,7 +18,32 @@ permissions:
   contents: read
 
 jobs:
+  build-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build release candidate once
+        env:
+          PAYMENTS_DB_PASSWORD: build-only
+          LEDGER_DB_PASSWORD: build-only
+          DEMO_OPERATOR_PASSWORD: build-only
+          DEMO_PAYMENT_PASSWORD: build-only
+          JWT_PRIVATE_KEY: build-only
+          JWT_PUBLIC_KEY: build-only
+          COMPOSE_PARALLEL_LIMIT: "1"
+        run: |
+          docker compose -f compose.yaml -f compose.apps.yaml build payment-service transaction-processor console
+          docker save payment-engine/payment-service:local payment-engine/transaction-processor:local payment-engine/operations-console:local | gzip -1 > "$RUNNER_TEMP/payment-images.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payment-load-images
+          path: ${{ runner.temp }}/payment-images.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
   payments:
+    needs: build-images
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +62,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: payment-load-images
+          path: ${{ runner.temp }}
+      - name: Load identical application images
+        run: docker load -i "$RUNNER_TEMP/payment-images.tar.gz"
       - name: Generate disposable credentials
         shell: bash
         run: |
@@ -55,6 +88,7 @@ jobs:
       - name: Run fixed workload and verify financial effects
         env:
           LOAD_DISPOSABLE_CONFIRM: "true"
+          LOAD_PREBUILT_IMAGES: "true"
           LOAD_RESOURCE_PROFILE: ${{ matrix.profile }}
           LOAD_OUTBOX_MODE: ${{ matrix.outbox }}
           LOAD_REPORT_DIR: ${{ runner.temp }}/payment-load-results

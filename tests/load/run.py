@@ -66,7 +66,15 @@ def main():
     try:
         if monitor:
             monitor.start()
-        command(compose + ["up", "-d", "--build", "--wait", "--wait-timeout", "240", "console"], timeout=900)
+        prebuilt = os.environ.get("LOAD_PREBUILT_IMAGES", "false")
+        assert prebuilt in ("true", "false"), "Invalid prebuilt image flag"
+        if prebuilt == "true":
+            for image in ("payment-engine/payment-service:local",
+                          "payment-engine/transaction-processor:local",
+                          "payment-engine/operations-console:local"):
+                command(["docker", "image", "inspect", "--format", "{{.Id}}", image], timeout=20)
+        build_flag = "--no-build" if prebuilt == "true" else "--build"
+        command(compose + ["up", "-d", build_flag, "--wait", "--wait-timeout", "240", "console"], timeout=900)
         token = api("/payment-api/api/v1/auth/token", body={
             "username": "local-demo", "password": os.environ["DEMO_OPERATOR_PASSWORD"],
         })["accessToken"]
