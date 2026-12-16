@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** local infrastructure, payment intake and request outbox relay implemented. See the development checkpoint for CI evidence; ledger settlement and outcome consumption remain pending.
+**Status:** local infrastructure, payment intake, request outbox relay and ledger settlement domain implemented. See the development checkpoint for CI evidence; Kafka request consumption, outcome relay and outcome consumption remain pending.
 
 ## Purpose
 
@@ -95,7 +95,7 @@ curl http://localhost:8082/actuator/health
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 ```
 
-Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API and request outbox relay are implemented; the relay publishes PaymentRequested to Kafka when enabled. Transaction Processor business logic and outcome consumption are not yet implemented. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
+Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API and request outbox relay are implemented; the relay publishes PaymentRequested to Kafka when enabled. The Transaction Processor has a ledger and processing service, but no Kafka listener or outcome relay yet. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
 
 Stop the local infrastructure without deleting data:
 
@@ -118,7 +118,7 @@ curl -i -X POST http://localhost:8081/api/v1/payments \
 
 Expected HTTP 202 Accepted with a Location header and a PENDING payment. Query the returned location with GET. Repeat the same key and canonical payload to retrieve the same payment; a different payload for the same key returns 409. The amount must be a positive decimal string (up to 17 integer digits, up to two decimal places, no exponent or redundant leading zeros); keys must match the ASCII pattern [A-Za-z0-9._:-] with length 1–128.
 
-Payment intent and PaymentRequested outbox rows commit in one database transaction. The relay can publish the request event, but payments remain PENDING until the processor and outcome consumption are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
+Payment intent and PaymentRequested outbox rows commit in one database transaction. The relay can publish the request event, but payments remain PENDING until Kafka request consumption and outcome propagation are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
 
 ## Request outbox relay
 
@@ -127,6 +127,12 @@ The scheduler is enabled by default; set OUTBOX_SCHEDULER_ENABLED=false to pause
 An unconfirmed acknowledgement leaves the event unpublished, increments failure_count and defers its next attempt by five seconds. The scheduler retries indefinitely; alerting and operational quarantine are future work. A broker acknowledgement followed by a database rollback can result in duplicate messages with the same event ID and payload. Consumer-side durable idempotency remains mandatory. This is at-least-once delivery, not exactly-once settlement.
 
 See [relay design](docs/architecture/outbox-relay.md) for trade-offs and test coverage. No account balance changes are made by the relay.
+
+## Financial ledger (Transaction Processor)
+
+The processor database now has accounts, an append-only paired journal, a two-sided ledger_entries view, processed payment identities and an outcome outbox. Flyway seeds fictional account A (BRL 1000.00) and B (BRL 0.00) using a balanced opening journal against a non-customer clearing account. The processing service locks account rows in consistent UUID order and atomically commits the journal, balances, payment outcome and corresponding outbox event.
+
+No public endpoint invokes this processor, and the Kafka listener is not yet connected. The ledger can currently be exercised through the integration suite. See [ledger design](docs/architecture/financial-ledger.md) and the checkpoint for validation status.
 
 ## Continuous integration
 

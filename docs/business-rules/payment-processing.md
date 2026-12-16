@@ -8,7 +8,7 @@ A payment moves a positive BRL amount between two distinct, pre-seeded fictional
 
 - Monetary values use Java BigDecimal and PostgreSQL NUMERIC(19,2), never floating point. Accept amounts as decimal strings on the public API, with at most two fractional digits and bounded precision; reject rather than silently round.
 - Source and destination must exist and be active. Currency must be BRL. Source and destination must differ.
-- Available balance must not become negative. Initial balances must be represented by balanced opening journal postings (with a designated system account, if needed).
+- Customer available balance must not become negative. Initial balances must be represented by balanced opening journal postings. The fictional funding clearing account has a signed contra balance and is ineligible for customer payment transfers. See [ledger design](../architecture/financial-ledger.md).
 - Every successful payment creates a balanced pair of immutable journal entries with the same payment ID. Total debits equal total credits. Account balance changes and journal entries commit atomically.
 - A rejected payment never creates financial postings. A repeated payment never creates another pair.
 

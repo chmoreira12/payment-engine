@@ -50,7 +50,7 @@ All events contain eventId (UUID), eventType, schemaVersion (integer), occurredA
 
 ### PaymentRejected
 
-Same envelope with eventType PaymentRejected and payload containing reasonCode. Initial codes: ACCOUNT_NOT_FOUND, ACCOUNT_INACTIVE, CURRENCY_MISMATCH, INSUFFICIENT_FUNDS, BALANCE_LIMIT_EXCEEDED. Structural contract failures are technical errors, not business rejections.
+Same envelope with eventType PaymentRejected and payload containing reasonCode. Initial codes: ACCOUNT_NOT_FOUND, ACCOUNT_INACTIVE, CURRENCY_MISMATCH, INSUFFICIENT_FUNDS, BALANCE_LIMIT_EXCEEDED, ACCOUNT_NOT_ELIGIBLE (a system clearing account is not a customer payment account). Structural contract failures are technical errors, not business rejections.
 
 ## Consumption rules
 

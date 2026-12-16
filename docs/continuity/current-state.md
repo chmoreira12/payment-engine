@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 5ac218573d1148a8ed2fc68852198ce89a0eb3c1
+Latest implementation/test commit: 07d4f77db4276e53d2f18d1a06a736ed7d72a9bc
 Latest documentation: this batch (inspect HEAD for documentation commit).
 Read [AGENTS.md](../../AGENTS.md) first. Inspect actual HEAD, commits and CI before making changes.
 
@@ -25,14 +25,19 @@ A small but technically substantial financial payment engine for the owner's por
 - 199a9a88d1108e66b875ff7a2c0a19d1eba88dc8 — real Kafka and PostgreSQL relay tests (delivery, simulated missing ack, rollback/redelivery and concurrent workers).
 - d80aa27c3d37df6067396a74edfb245d9984b780 — JaCoCo 0.8.13 in both Maven POMs, CI coverage artifact upload.
 - 5ac218573d1148a8ed2fc68852198ce89a0eb3c1 — fix compile ambiguity in AssertJ call by assigning TransactionTemplate result to explicit enum before asserting.
+- 14c14c0e047c09fc32a2f511272a7dead8089121 — ledger V1/V2 schema, balanced fictional opening balances, append-only paired journal, account row locking and postings repository.
+- 3f6799fde0dddd5d876a1aa06a43c2434234313f — V3 processed payment identity/outcome outbox, validated instruction and transactional processing service.
+- 07d4f77db4276e53d2f18d1a06a736ed7d72a9bc — ledger integration tests (balanced postings, duplicates, 100 concurrent debit requests, opposite direction locks, rejection, rollback, seed and journal immutability).
 
 ## Decisions
 
-- Payment Service owns payments and payment_outbox. Transaction Processor has no financial schema or business logic yet. No cross-service database access.
+- Payment Service owns payments and payment_outbox. Transaction Processor owns accounts, ledger_journal, ledger_entries view, processed_payments and outcome_outbox. Kafka listener/relay still pending. No cross-service database access.
 - Use JPA for payment reads and JdbcTemplate for atomic PostgreSQL INSERT ON CONFLICT DO NOTHING and JSONB writes. Both participate in the same Spring-managed transaction. READ COMMITTED allows the separate lookup to see the winning concurrent request after the unique conflict resolves.
 - Idempotency key is scoped to fixed local-demo until auth exists; key format ASCII [A-Za-z0-9._:-], 1–128 characters. Same key and canonical amount (e.g. 10 and 10.00) reuse ID, different payload returns 409. No memory cache. API requires positive decimal string, up to 17 integer digits and two decimals, BRL, distinct UUIDs. Amount represented as BigDecimal/NUMERIC(19,2).
 - POST /api/v1/payments -> 202 + Location; GET /api/v1/payments/{id} -> current status. Only PENDING can currently be produced. Account existence/balance is processor responsibility; 202 does not mean settlement.
-- Outbox has stable UUID event ID, payment ID, topic, source-account partition key, JSONB envelope and nullable published_at. Relay implemented: one due event locked per REQUIRES_NEW transaction via FOR UPDATE SKIP LOCKED, wait for bounded Kafka acknowledgement, mark published only after ack. On unconfirmed ack defer for five seconds; attempt at most ten events per scheduler tick. Duplicate publication can occur after ack/rollback; consumer idempotency is pending. Parallel workers do not guarantee creation order per account. See docs/architecture/outbox-relay.md.
+- Outbox has stable UUID event ID, payment ID, topic, source-account partition key, JSONB envelope and nullable published_at. Relay implemented: one due event locked per REQUIRES_NEW transaction via FOR UPDATE SKIP LOCKED, wait for bounded Kafka acknowledgement, mark published only after ack. On unconfirmed ack defer for five seconds; attempt at most ten events per scheduler tick. Duplicate publication can occur after ack/rollback; consumer wiring is pending; processor now deduplicates durable effects by payment ID. Parallel workers do not guarantee creation order per account. See docs/architecture/outbox-relay.md.
+- Ledger uses signed credit-minus-debit balances. The clearing account can be negative to offset fictional opening funds; customer balances cannot be negative and clearing accounts are ineligible for payment transfers. A journal row structurally represents two equal postings. Ordinary UPDATE/DELETE on ledger_journal is blocked by trigger; owner/DDL/TRUNCATE privileges are not a tamper-proof audit boundary.
+- Processor claim INSERT ON CONFLICT uses payment UUID and compares immutable request fields on repeat. Locks accounts in deterministic Java UUID order, checks funds and balance limit, writes journal and balances, finalizes processed payment and appends outcome in one local transaction. PROCESSING is an internal uncommitted claim; terminal outcomes are COMPLETED/REJECTED. Added ACCOUNT_NOT_ELIGIBLE reason for clearing-account requests.
 - Payment API is unauthenticated and loopback-bound by default. Never expose publicly until security and authorization are implemented. No real money or real accounts.
 
 ## Actual validation
@@ -45,35 +50,39 @@ A small but technically substantial financial payment engine for the owner's por
 - Payment integration test commit: run 49685584779: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685584779).
 - Relay implementation: run 49686240522: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49686240522)
 - Relay tests: run 49686306513: completed, conclusion failure (https://github.com/chmoreira12/payment-engine/actions/runs/49686306513)
-- JaCoCo commit: run 49686340120: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686340120)
+- JaCoCo commit run 49686340120 failed on the pre-fix test compilation; transaction-processor coverage artifact succeeded.
 - Relay test CI 49686306513 failed to compile PaymentServiceApplicationTest: ambiguous assertThat(tx.execute(...)) overload. The transaction-processor job passed. Fixed in 5ac2185; no runtime result for those new tests was produced by the failed run.
-- Latest corrected full suite and coverage: run 49686475682: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686475682)
+- Corrected run 49686475682 passed both Maven jobs: 10 Payment Service tests and 2 Transaction Processor tests; zero failures, errors or skips. Both JaCoCo artifacts uploaded successfully.
+- Ledger schema: run 49687414550: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49687414550)
+- Processor service: run 49687487883: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49687487883)
+- Ledger tests: run 49687561620: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49687561620)
 - No coverage percentages measured yet; obtain actual artifacts from successful CI.
 - No Maven/Docker execution directly in this chat runtime; rely on actual CI evidence. Inspect latest run and coverage artifacts before claiming success.
-- No payment settlement, financial concurrency, fault recovery, load testing or public deployment verified.
+- No end-to-end settlement, real process/broker outage recovery, load testing or public deployment verified. Ledger settlement tests implemented; consult CI above.
 
 ## Running
 
-Follow README: cp .env.example .env, set distinct local-only passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init. Export .env variables before spring-boot:run in each service. Maven clean verify requires Docker for Testcontainers. See README for POST curl example; GET the returned Location. Relay enabled by default; OUTBOX_SCHEDULER_ENABLED=false disables automatic publishing. Payments remain PENDING until processor outcomes are wired. Never reset persisted volumes unintentionally.
+Follow README: cp .env.example .env, set distinct local-only passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init. Export .env variables before spring-boot:run in each service. Maven clean verify requires Docker for Testcontainers. See README for POST curl example; GET the returned Location. Relay enabled by default; OUTBOX_SCHEDULER_ENABLED=false disables automatic publishing. Payments remain PENDING until request consumption and processor outcomes are wired. Ledger can be exercised by Transaction Processor integration tests; no external invocation yet. Never reset persisted volumes unintentionally.
 
 ## Next concrete action
 
-1. Check the latest Backend CI runs and coverage artifacts; fix actual failures in scoped commits. Validate relay tests and report measured coverage only if available.
-2. Implement Transaction Processor domain: accounts with balanced opening postings, processed payment identity, deterministic locking, double-entry journal and outcome outbox with atomic commit; add duplicate, balance, rollback and concurrency integration tests. Then wire Kafka consumer and outcomes, retry/DLT and reconciliation.
-3. JaCoCo reporting is configured; validate the XML/HTML artifacts. Add SonarQube Community Build analysis and quality gates with the Jenkins/DevOps milestone; continue frontend, Kubernetes and observability in bounded stages.
+1. Check the latest Backend CI runs for ledger tests; inspect and fix actual failures. Confirm the 100 concurrent request test and report actual counts.
+2. Wire Kafka request consumer with strict v1 validation and payment key check, transactional processing and ack after database commit; implement outcome outbox relay and Payment Service outcome projection. Test real Kafka delivery and duplicates, retry/DLT, conflicting events and reconciliation. Preserve the existing topic and event contracts.
+3. JaCoCo artifact upload verified; measure coverage when artifacts are available. Add SonarQube Community Build analysis and quality gates with the Jenkins/DevOps milestone; continue frontend, Kubernetes and observability in bounded stages.
 
 ## Roadmap
 
 - [x] Architecture, event contracts, Java/Maven and CI foundations
 - [x] Compose, PostgreSQL, Kafka and integration infrastructure (CI passed)
 - [x] Payment intake, API idempotency and outbox persistence (CI passed)
-- [ ] Payment outbox relay and Kafka delivery (implemented; validation tracked above)
-- [ ] Processor, accounts, balanced opening postings and atomic journal
+- [x] Payment outbox relay and Kafka delivery (CI passed)
+- [ ] Processor, accounts, balanced opening postings and atomic journal (implemented; CI status above)
 - [ ] Outcome outbox, payment projection, duplicates and concurrency
 - [ ] Retry, DLT, recovery and integration/acceptance tests
 - [ ] Angular operations dashboard and bounded Engineering Lab
 - [ ] Event monitoring and infrastructure health UI
-- [ ] JaCoCo reports (configured; CI validation pending), SonarQube analysis and quality gates for both Java services
+- [x] JaCoCo reports and artifact upload (CI passed)
+- [ ] SonarQube analysis and quality gates for both Java services
 - [ ] Kubernetes, Jenkins, security and observability
 - [ ] Reproducible load tests, final validation and deployment docs
 
@@ -84,5 +93,6 @@ Public hosting, budget and deployment environment undecided. JaCoCo is configure
 - [Architecture](../architecture/overview.md)
 - [Business rules](../business-rules/payment-processing.md)
 - [Event contracts](../event-contracts/payment-events-v1.md)
+- [Ledger design](../architecture/financial-ledger.md)
 
 Update this checkpoint after each meaningful batch; see AGENTS.md.
