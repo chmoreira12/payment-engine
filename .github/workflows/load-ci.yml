@@ -1,0 +1,49 @@
+name: Load CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/load/**'
+      - '.github/workflows/load-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  payments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate disposable credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in PAYMENTS_DB_PASSWORD LEDGER_DB_PASSWORD DEMO_OPERATOR_PASSWORD DEMO_PAYMENT_PASSWORD; do
+            value=$(openssl rand -hex 24)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          keyfile=$(mktemp)
+          trap 'rm -f "$keyfile"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$keyfile" 2>/dev/null
+          private=$(openssl pkcs8 -topk8 -nocrypt -in "$keyfile" -outform DER | base64 -w0)
+          public=$(openssl pkey -in "$keyfile" -pubout -outform DER | base64 -w0)
+          echo "::add-mask::$private"
+          echo "JWT_PRIVATE_KEY=$private" >> "$GITHUB_ENV"
+          echo "JWT_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+      - name: Run fixed workload and verify financial effects
+        env:
+          LOAD_DISPOSABLE_CONFIRM: "true"
+          LOAD_REPORT_DIR: ${{ runner.temp }}/payment-load-results
+        run: python3 tests/load/run.py
+      - name: Upload measured results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-load-results
+          path: ${{ runner.temp }}/payment-load-results/
+          if-no-files-found: warn
+          retention-days: 14
