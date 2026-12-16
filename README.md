@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** initial design. The implementation and operational guarantees described below are targets, not verified features.
+**Status:** service foundations added. Payment processing and the operational guarantees described below remain targets, not verified features.
 
 ## Purpose
 
@@ -39,4 +39,29 @@ Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/
 
 ## Running the project
 
-Not available yet. Reproducible setup and commands will be added with the executable services.
+### Backend foundations
+
+Prerequisites: JDK 21 and Maven 3.6.3 or later (a current Maven 3.9.x release is recommended).
+
+Both services currently contain only their Spring Boot entry point and Actuator health endpoints. No database or Kafka is required yet.
+
+Run the builds independently from the repository root:
+
+```sh
+mvn -f services/payment-service/pom.xml clean verify
+mvn -f services/transaction-processor/pom.xml clean verify
+```
+
+Start each service in a separate terminal:
+
+```sh
+mvn -f services/payment-service/pom.xml spring-boot:run
+mvn -f services/transaction-processor/pom.xml spring-boot:run
+```
+
+```sh
+curl http://localhost:8081/actuator/health
+curl http://localhost:8082/actuator/health
+```
+
+Expected response: a JSON object with status UP. The default ports are 8081 and 8082; override with SERVER_PORT if needed. GitHub Actions runs Maven verify independently for each service. Passing CI or local results must be checked before treating the build as validated. No payment API is available yet.
