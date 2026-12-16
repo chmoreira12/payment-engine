@@ -325,3 +325,8 @@ The local [tracing overlay](docs/architecture/tracing.md) adds OpenTelemetry SDK
 ## Fixed k6 load test
 
 See [reproducible load testing](docs/architecture/load-testing.md) for the isolated 1000-payment scenario, measured HTTP and completion metrics, and financial acceptance. Use only a disposable local Linux environment or Load CI.
+
+
+## Experimental low-resource deployment
+
+See [resource profiles](docs/architecture/resource-profiles.md) for the compact and balanced runtime budgets and reproducible load comparison. No VPS sizing guarantee is made until measured on the actual host.

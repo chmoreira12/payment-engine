@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 07f0e0298ba05b32ba6f0530019b91e66a35d2bb
+Latest implementation/test commit: 0ebed105cf14d041e98b2a6a565589f60822193b
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,9 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Load CI #1 (49821441058, job 153504619790, artifact 17012650254) passed: 1000 accepted and completed, exact identities, 2000 entries, 10 same-key repeats, drained outboxes, balances 0/1000 and reconciliation true. 16 VUs, 224.51 HTTP acceptances/s, avg 70.58ms, P50 53.93ms, P95 114.20ms, P99 853.06ms, zero HTTP errors, submission 4.76s and observed terminal convergence 112.58s (8.88/s). Not production capacity.
+- 7991a4f — compact/balanced runtime budgets (1664/2752 MiB excluding transient init); ac97fce — Docker resource sampling, limit and final health/OOM/restart checks integrated with financial load; 0ebed10 — Load CI matrix. Experimental profiles implemented, constrained validation pending. No paid resources. See [resource profiles](../architecture/resource-profiles.md).
 
 - Tracing Infrastructure CI #13 (49820170975, job 153500107015) completed success; actual PASS logs verified both services and both durable outbox boundaries in one Tempo trace and the same trace via Grafana datasource. Prometheus, Grafana and financial smoke also passed.
 - 664e7f4 — fixed k6 1000-payment workload, isolated Compose runner, exact cross-database identity/ledger/outbox checks and ten repeated requests. 07f0e02 — Load CI and JSON artifacts. Load acceptance pending; no measured results yet. See [load testing](../architecture/load-testing.md).
@@ -220,9 +223,9 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Load CI and its actual PASS log and measured JSON; fix any failure before advancing to low-resource deployment experiments. No local Maven/Docker/k6 execution in this chat.
-2. Measure the baseline stack under representative 2 GB and 4 GB constraints before selecting hosting; no paid resources without owner approval. Jenkins local execution deferred; Sonar baseline verified, new-code enforcement and browser execution still pending.
-3. Complete final validation, study/deployment documentation and public deployment hardening. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls. Maintain granular commits and checkpoint.
+1. Inspect latest Load CI matrix logs and JSON for baseline/compact/balanced; verify financial acceptance, enforced resource limits and sampled peaks. Investigate any failures. Compare results before selecting deployment budget. Host-wide RAM and CPU constraints are not simulated. No local Docker execution.
+2. Consider a separate measured outbox scheduling experiment (baseline 10 attempts/tick, 1000ms delay) if useful; preserve durable transactions and correctness. No paid resources without owner approval.
+3. Complete final validation, study/deployment documentation and public deployment hardening. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
 
 ## Roadmap
 
@@ -260,8 +263,9 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [ ] Jenkins (implemented; owner will verify locally after completion)
 - [x] Prometheus and Grafana (Infrastructure CI #10 verified)
 - [x] OpenTelemetry distributed tracing (Infrastructure CI #13 verified)
-- [ ] Reproducible k6 load test (implemented; Load CI pending)
-- [ ] Low-resource deployment, final validation and deployment docs
+- [x] Reproducible k6 load test (Load CI #1 verified)
+- [ ] Low-resource profiles (implemented; matrix pending)
+- [ ] Final validation and deployment docs
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.
 

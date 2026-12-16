@@ -1,6 +1,6 @@
 # Reproducible payment load test
 
-Status: implemented; Load CI acceptance pending. The fixed workload uses grafana/k6:0.57.0 and a fresh baseline Compose stack with observability/tracing disabled. It is not a maximum-capacity benchmark or a production SLA.
+Status: baseline verified in Load CI #1 (49821441058, job 153504619790). See [resource profiles](resource-profiles.md) for measured baseline and subsequent constrained experiments. The fixed workload uses grafana/k6:0.57.0 and a fresh baseline Compose stack with observability/tracing disabled. It is not a maximum-capacity benchmark or a production SLA.
 
 ## Workload and acceptance
 
@@ -18,4 +18,4 @@ Linux, Docker Engine with host networking, Docker Compose, Python 3 and the loca
 LOAD_DISPOSABLE_CONFIRM=true LOAD_REPORT_DIR=/tmp/payment-load-results python3 tests/load/run.py
 ```
 
-Load CI generates ephemeral credentials and uploads k6-summary.json and verified-result.json (the latter only after financial acceptance). Download the artifact or inspect the actual PASS log. Local results depend on hardware and environment. No cloud resources are required.
+Load CI runs baseline, compact and balanced profiles independently and generates ephemeral credentials and uploads k6-summary.json and verified-result.json (the latter only after financial acceptance). Download the artifact or inspect the actual PASS log. Local results depend on hardware and environment. No cloud resources are required.
