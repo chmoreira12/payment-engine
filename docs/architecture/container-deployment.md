@@ -12,7 +12,7 @@ Preserve the existing compose.yaml infrastructure-only mode and the host JVM/Ang
 | Transaction Processor | maven:3.9.11-eclipse-temurin-21 | eclipse-temurin:21.0.13.1_2-jre-jammy |
 | Operations Console | node:22.16.0-bookworm-slim | nginx:1.28.0-alpine |
 
-Specific version tags are selected from Docker Hub image listings, not immutable digests. CI must verify the actual pulls and build. Maven packages runnable JARs with tests skipped during image build; Backend CI separately runs verification with Testcontainers. Angular uses the committed npm lockfile and copies only the browser production output. The runtime Java image includes curl for readiness checks; apt package versions are not digest-locked. Image scanning, refresh policy and digest locking remain future hardening.
+Specific version tags are selected from Docker Hub image listings, not immutable digests. CI must verify the actual pulls and build. Maven dependency resolution and packaging retry at most three times with 15s/30s backoff and -U; the final failure remains a build failure. This addresses observed transient Maven Central HTTP 429, not permanent build errors. Maven packages runnable JARs with tests skipped during image build; Backend CI separately runs verification with Testcontainers. Angular uses the committed npm lockfile and copies only the browser production output. The runtime Java image includes curl for readiness checks; apt package versions are not digest-locked. Image scanning, refresh policy and digest locking remain future hardening.
 
 ## Startup and connectivity
 

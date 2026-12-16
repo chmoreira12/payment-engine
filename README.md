@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment validated; scale-out and pod recovery acceptance implemented, with validation status in the checkpoint. Production-like deployment remains pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline implemented, with execution status in the checkpoint. Production-like deployment remains pending.
 
 ## Purpose
 
@@ -36,6 +36,10 @@ See [architecture](docs/architecture/overview.md), [business rules](docs/busines
 ## Continuing development in a new session
 
 Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/continuity/current-state.md). Inspect the live branch, recent commits and validation evidence before resuming work. Update the checkpoint after each meaningful implementation batch.
+
+## Local Jenkins verification
+
+An independent Jenkins Declarative Pipeline is defined in [Jenkinsfile](Jenkinsfile). It uses a trusted Linux agent with Java 21, Maven 3.9.x, Node 22.16.0 and Docker for Testcontainers; the local controller uses Jenkins LTS 2.580.3 and listens only on loopback port 8090. Both Java services run clean verify, publish JUnit XML and archive their JARs and JaCoCo reports; Angular uses npm ci, production build and JUnit-exporting unit tests. The pipeline runs stages sequentially, fails on unsuccessful verification, and does not deploy or publish images. GitHub Actions remains independent and active. See [local Jenkins setup](docs/architecture/jenkins-local.md) for the controller, trusted agent, plugins and manual job configuration. Actual Jenkins execution is pending; GitHub CI results alone do not prove Jenkins execution.
 
 ## Running the project
 

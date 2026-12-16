@@ -1,6 +1,6 @@
 # Local Kubernetes deployment
 
-Status: baseline verified in Kubernetes CI #1; additional recovery acceptance implemented. Check current-state.md for actual execution evidence.
+Status: baseline verified in Kubernetes CI #1; scale-out and stateful recovery verified in Kubernetes CI #4. Check current-state.md for actual execution evidence.
 
 ## Decision and scope
 
@@ -48,7 +48,7 @@ The baseline manifests keep one replica per application. The additional CI-only 
 3. Scale processor back to one and observe the drained request group. Replace the two PostgreSQL and Kafka pods sequentially with the workload idle. Confirm changed pod UIDs and identical bound PVC UIDs/volume names, durable journal/outbox IDs, request group committed offsets/log ends and account balances.
 4. Submit one final BRL 2.00 payment after recovery; require 22 total completed payments and 44 ledger entries, balances 953.00/47.00 and consistent reconciliation.
 
-These are test assertions, not recorded results until CI completes. CI #3 passed baseline HTTP smoke but timed out before scaling because the original parser did not match Kafka 4.0.0 verbose CLI syntax. The correction follows the [Kafka 4.0.0 ConsumerGroupCommand source](https://github.com/apache/kafka/blob/4.0.0/tools/src/main/java/org/apache/kafka/tools/consumer/group/ConsumerGroupCommand.java): named header columns, CURRENT-ASSIGNMENT formatted as topic:0,1,2, separate target assignment and epoch fields. Six parser regression tests run before cluster setup; timeout diagnostics include the raw group output and Ready pod IPs. Real membership, pod IP and partition coverage checks remain mandatory; corrected cluster acceptance is pending. Test uses normal pod termination, not forced commit-window crash (covered separately by the E2E suite). No artificial traffic benchmark, HPA, production HA, availability guarantee or public restart control. Single-node/single-broker storage and graceful replacement cannot establish resilience to node or disk loss. No data reset, direct SQL mutation or automatic DLT replay.
+Kubernetes CI #4 (run 49805129137, job 153447121477) verified all these assertions: 22 completed payments, 44 entries, no duplicated posting, balances 953.00/47.00 and consistent reconciliation. CI #3 passed baseline HTTP smoke but timed out before scaling because the original parser did not match Kafka 4.0.0 verbose CLI syntax. The correction follows the [Kafka 4.0.0 ConsumerGroupCommand source](https://github.com/apache/kafka/blob/4.0.0/tools/src/main/java/org/apache/kafka/tools/consumer/group/ConsumerGroupCommand.java): named header columns, CURRENT-ASSIGNMENT formatted as topic:0,1,2, separate target assignment and epoch fields. Six parser regression tests run before cluster setup; timeout diagnostics include the raw group output and Ready pod IPs. Real membership, pod IP and partition coverage checks remain mandatory; corrected cluster acceptance passed in CI #4. Test uses normal pod termination, not forced commit-window crash (covered separately by the E2E suite). No artificial traffic benchmark, HPA, production HA, availability guarantee or public restart control. Single-node/single-broker storage and graceful replacement cannot establish resilience to node or disk loss. No data reset, direct SQL mutation or automatic DLT replay.
 
 ## Validation
 
