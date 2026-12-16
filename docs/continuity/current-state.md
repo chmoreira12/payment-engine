@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 6ae6762ada12585ffd0dba8224144c2ba23d56d7
+Latest implementation/test commit: 307585061d02de6311f9a8bb09221efe4df0e25c
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -73,6 +73,10 @@ Small but technically substantial financial payment engine for the owner's Java 
 - 7a789547b61e94935060101e7be9b27d8608a5d8 — operator-only Engineering Lab page, explicit consent, per-subject per-tab run reservation, measured attempt timings and verdict.
 - 6ae6762ada12585ffd0dba8224144c2ba23d56d7 — real HTTP concurrent acceptance appended to disposable E2E suite: 12 requests/four workers, one identity, one outbox, one journal pair, exact balance delta and reconciliation.
 
+- 0c04d8a297917b1ba9a64edc37849f86c9a0b684 — BalanceContention runner: 100 distinct fixed BRL 100.00 intents, eight concurrent HTTP calls, bounded terminal observation and authoritative verification; four Vitest tests.
+- e6f5022ebe8c971ded409763dbb3dcf11fa27a9f — second lab experiment in the existing operator UI, shared opt-in/consent/run reservation, observed counts/balances/terminal timing, same per-attempt table.
+- 307585061d02de6311f9a8bb09221efe4df0e25c — disposable E2E contention scenario: restore seed balance distribution through an ordinary reverse transfer, preserve prior journals, submit 100 distinct requests with eight workers, verify exact scoped identities/outboxes/processed results/journal pairs/balances and reconciliation.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
@@ -95,6 +99,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Event Monitor: separate request (caller scope) and outcome (operator system-wide) lists, ten rows per page, payment ID/publication state/half-open UTC filters, manual refresh, cancellation of superseded reads. Exact payment investigation ignores list filters and fetches both outboxes, scoped Payment API projection and authoritative ledger result concurrently. Displays event IDs, topics, Kafka keys, timestamps, failure counts and next retry. Distinguishes available, 404 and unavailable observations; independent snapshots cannot prove atomic cross-service state. Published does not prove consumer commit; pending projection can coexist with completed ledger. No raw payload, broker browsing, DLT access, replay, mutation, fabricated metrics or new dependency.
 - Infrastructure: six existing anonymous minimal Actuator probes via same-origin service prefixes (5s each), protected summary and reconciliation (10s each). One manual batch in flight, previous snapshots cleared on refresh, errors isolated, elapsed time is browser/proxy round trip, not server processing duration. HTTP 503 with structured DOWN/OUT_OF_SERVICE is a reported health state; generic HTTP errors are unverified, transport errors have no response. Default readiness/liveness do not prove dependency health. Local topology is static documented Compose configuration, not discovered runtime inventory. Outbox backlog is not Kafka lag; local reconciliation is not a cross-service audit. No direct broker/database/JVM/Kubernetes metrics, fault controls or new dependency/backend change.
 - Engineering Lab first experiment requires explicit backend opt-in (default false), operator, fresh idle isolated stack, zero payments/backlog, seed balances 1000/0 and consistent ledger. One fixed BRL 1.00 intent, 12 HTTP attempts, concurrency four, same key, no auto retry. Reserve key before dispatch in subject-scoped sessionStorage; no new run in same tab. Preflight is not an atomic isolation guarantee; ordinary payment API remains available and no server-wide workload cap exists. No other clients allowed. Closing tab/storage loss loses run record, not durable payments. Observe terminal projection within 30s after submission, then verify exact ledger result, debit and credit entries, balances, global count and reconciliation. Partial acceptance or unavailable observation is inconclusive, not business rejection. Timings are HTTP client/proxy observations, not load benchmarks. No automatic reset, public fault controls or new dependency.
+- Balance Contention shares the first lab's fresh-stack preflight and one-run per-tab reservation. Same fixed source/destination, 100 unique run-derived keys, BRL 100.00 per intent, at most eight POSTs in flight, no automatic retry. Poll a single bounded caller-scoped history page for exact terminal identities, 90s after submissions; then read each authoritative ledger result (eight concurrent, 60s bound) and both statement sides, balances, global counts and reconciliation. Pass requires 10 completed, 90 INSUFFICIENT_FUNDS with no journal, ten distinct balanced journal pairs, 0.00/1000.00 and consistent ledger. Missing evidence is inconclusive. Terminal observation timing includes polling delay, not exact settlement timestamps. UI preflight is not atomic isolation or a server quota; no other clients, no reset or arbitrary controls. Each experiment needs a fresh disposable stack and new tab. E2E runs after prior scenarios and rebalances via an audited reverse payment instead of deleting historical state, so it validates real backend behavior, not the exact fresh-stack browser flow.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -129,13 +134,17 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Event Monitor: Frontend CI #14 (49699596867): completed success; production build and 21 Vitest tests passed (9 files, job 153093381346).
 - HealthApi: Frontend CI #15 (49699950467) completed success; production build and 24 Vitest tests passed (10 files, job 153094543471).
 - Infrastructure page: Frontend CI #16 (49700067036): completed, success. Tests  26 passed (26).
-- Lab availability: End-to-End CI #19 (49700392399): in_progress, pending; Backend CI #28 (49700392287): completed, success.
+- Lab availability: End-to-End CI #19 (49700392399): completed, success; Backend CI #28 (49700392287): completed, success.
 - Idempotency runner: Frontend CI #17 (49700498010): completed, success.
 - Lab UI: Frontend CI #18 (49700596665): completed, success.
 - Frontend test evidence: 49700498010: Tests  30 passed (30); 49700596665: Tests  30 passed (30).
-- Concurrent HTTP E2E acceptance: End-to-End CI #20 (49700659088): in_progress, pending.
+- Concurrent HTTP E2E acceptance: End-to-End CI #20 (49700659088): completed success; actual log: 12 HTTP acceptances, 4 workers, one identity, one journal pair, submission window 48.5 ms, max HTTP 22.7 ms (job 153096895605), prior resilience checks passed. Backend #28: 14+15 tests, zero failures/errors/skips, both JaCoCo artifacts.
+- Balance contention runner: Frontend CI #19 (49790384919): completed, success.
+- Balance contention UI: Frontend CI #20 (49790465438): completed, success.
+- Balance contention real HTTP E2E: End-to-End CI #21 (49790531834): in_progress, pending.
+- New test evidence: 49790384919: Tests  34 passed (34); 49790465438: Tests  34 passed (34).
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
-- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Engineering Lab validation as recorded above; no coverage percentage or load metrics measured.
+- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Engineering Lab validation as recorded above; observed HTTP timings are scenario measurements, not benchmark or coverage percentages.
 
 ## Running
 
@@ -143,7 +152,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Check latest Frontend CI #18, Backend CI #28 and E2E runs for 6ae6762ada12585ffd0dba8224144c2ba23d56d7; fix actual failures. Verify the real concurrent HTTP test logs. Extend Engineering Lab with distinct payment contention and bounded measured throughput on disposable environments; do not invent results.
+1. Inspect Frontend CI #19/#20 and End-to-End CI for 307585061d02de6311f9a8bb09221efe4df0e25c; confirm real contention result and fix failures. Then implement distinct asynchronous processing and bounded measured throughput/latency scenarios with accurate workload/environment labels.
 2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
@@ -170,7 +179,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Accounts & ledger (build and unit tests passed)
 - [x] Event Monitor (build and unit tests passed)
 - [x] Infrastructure (implemented; component CI evidence above)
-- [ ] Engineering Lab (first idempotency experiment implemented; CI evidence above; distinct contention/load scenarios pending)
+- [x] Engineering Lab concurrent idempotency (backend E2E and Angular tests passed)
+- [ ] Engineering Lab balance contention (implemented; CI evidence above)
+- [ ] Engineering Lab additional async/load scenarios and presentation of external fault tests
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
