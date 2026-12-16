@@ -168,6 +168,25 @@ Additional acceptance scenarios now use a test-classpath-only launcher to halt t
 
 See [reconciliation and recovery](docs/architecture/reconciliation-and-recovery.md).
 
+## Read APIs (local demo)
+
+| Service | Endpoint | Optional query parameters |
+| --- | --- | --- |
+| Payment Service (8081) | GET /api/v1/payments | page, size, status, accountId, from, to |
+| Transaction Processor (8082) | GET /api/v1/accounts | page, size |
+| Transaction Processor (8082) | GET /api/v1/accounts/{id} | none |
+| Transaction Processor (8082) | GET /api/v1/accounts/{id}/statement | page, size, direction, from, to |
+
+Pages start at zero, default size 20, maximum size 100 and maximum page index 10000. Payment status values are PENDING, COMPLETED, REJECTED. Account filters match either source or destination. Statement direction is DEBIT or CREDIT. Date parameters are ISO-8601 instants, with inclusive from and exclusive to; from must precede to. History is sorted by timestamp descending and UUID descending. Payment history returns items/page/size/totalElements/totalPages; accounts and statements return items/page/size/hasNext. Clearing accounts cannot be listed or queried as customer accounts; opening postings remain visible in statements. Monetary fields remain decimal strings.
+
+```sh
+curl -fsS 'http://127.0.0.1:8081/api/v1/payments?status=COMPLETED&page=0&size=20'
+curl -fsS 'http://127.0.0.1:8082/api/v1/accounts'
+curl -fsS 'http://127.0.0.1:8082/api/v1/accounts/44d56a27-c613-448d-8b31-95e4545d5dd9/statement?direction=DEBIT'
+```
+
+Payment history retains the fixed local-demo scope and uses JPA Specifications. Ledger queries access only the ledger database and use indexed SQL and a repeatable-read transaction for multi-query statements. Pagination is offset-based, not a snapshot across multiple HTTP requests; concurrent inserts may shift page boundaries. These read APIs are not authenticated yet. Never expose them publicly. See [read API design](docs/architecture/read-apis.md).
+
 ## Continuous integration
 
 JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
