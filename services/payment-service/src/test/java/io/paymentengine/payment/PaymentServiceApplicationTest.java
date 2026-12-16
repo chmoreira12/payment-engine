@@ -423,6 +423,44 @@ class PaymentServiceApplicationTest {
                 .isInstanceOf(io.paymentengine.payment.domain.PaymentException.class);
     }
 
+    @Autowired
+    private io.paymentengine.payment.operations.OutboxQueryService outboxQuery;
+
+    @Test
+    void listsScopedOutboxMetadataAndPublicationStates() {
+        var command = PaymentCommand.from(SOURCE, DESTINATION, "10.00", "BRL");
+        var first = service.submit("local-demo", "event-first", command);
+        var second = service.submit("local-demo", "event-second", command);
+        var third = service.submit("local-demo", "event-third", command);
+        var hidden = service.submit("other-scope", "event-hidden", command);
+        jdbc.update("UPDATE payment_outbox SET failure_count = 2 WHERE payment_id = ?", second.getId());
+        jdbc.update("UPDATE payment_outbox SET published_at = now(), failure_count = 1 WHERE payment_id = ?", third.getId());
+        var pending = io.paymentengine.payment.operations.OutboxEventSnapshot.PublicationState.PENDING;
+        var retry = io.paymentengine.payment.operations.OutboxEventSnapshot.PublicationState.RETRY_PENDING;
+        var published = io.paymentengine.payment.operations.OutboxEventSnapshot.PublicationState.PUBLISHED;
+
+        var page = outboxQuery.list("local-demo", null, null, null, null, 0, 2);
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.hasNext()).isTrue();
+        assertThat(outboxQuery.list("local-demo", null, null, null, null, 1, 2).items()).hasSize(1);
+        assertThat(outboxQuery.list("local-demo", null, pending, null, null, 0, 20).items())
+                .extracting(io.paymentengine.payment.operations.OutboxEventSnapshot::paymentId)
+                .containsExactly(first.getId());
+        var deferred = outboxQuery.list("local-demo", second.getId(), retry, null, null, 0, 20).items().getFirst();
+        assertThat(deferred.failureCount()).isEqualTo(2);
+        assertThat(deferred.nextAttemptAt()).isNotNull();
+        assertThat(deferred.publishedAt()).isNull();
+        assertThat(outboxQuery.find("local-demo", deferred.eventId())).isEqualTo(deferred);
+        var sent = outboxQuery.list("local-demo", third.getId(), published, null, null, 0, 20).items().getFirst();
+        assertThat(sent.nextAttemptAt()).isNull();
+        assertThat(sent.failureCount()).isEqualTo(1);
+        UUID hiddenId = jdbc.queryForObject("SELECT event_id FROM payment_outbox WHERE payment_id = ?", UUID.class, hidden.getId());
+        assertThatThrownBy(() -> outboxQuery.find("local-demo", hiddenId))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThatThrownBy(() -> outboxQuery.list("local-demo", null, null, null, null, 0, 101))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
     @LocalServerPort
     private int port;
 
