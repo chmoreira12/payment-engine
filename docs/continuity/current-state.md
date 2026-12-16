@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 33eb156ff8ca3ca382ab51e2135055d6ee98c367
+Latest implementation/test commit: d0f20f37ef2ddf11ca5b18ad752ee39626db2912
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,8 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Load CI #5 (49871299209) passed four cases; balanced tuned job 153681908540 failed before k6 in apt-get Ubuntu security index size mismatch during mirror sync. Compact default/tuned jobs 153681907917/153681908770 both settled 1000 with zero errors/duplicates and reconciliation: completion 132.089→56.713s, HTTP acceptance 55.50→38.61/s, P95 489.23→617.47ms, sampled memory 1184.802→1123.146 MiB. Backend #35/E2E #31/Kubernetes #13 passed. 5aeef03 adds bounded signed apt retries to both Dockerfiles; d0f20f3 triggers Load CI on Dockerfile edits. Full rerun pending. See release-validation.md for final checklist.
 
 - Load CI #4 (49868698031) passed all three default profiles. Compact job 153672779533: 1123.476 MiB sampled simultaneous peak, 43.29 HTTP acceptances/s, P95 512.73ms, 132.95s observed completion. Balanced job 153672779255: 1194.748 MiB, 61.84/s, P95 394.68ms, 124.68s. Baseline job 153672778602: 281.64/s, P95 83.98ms, 109.07s. All 1000 settled, 2000 entries, ten repeats, no HTTP errors, reconciled; constrained containers passed limits and final no OOM/restarts. No host-wide guarantee.
 - 46f4cc7 — bounded configurable relay attempts (1–100), default unchanged, optional tuned overlay 25 attempts/250ms and scheduler unit tests. 33eb156 — five-case load comparison (default baseline/compact/balanced, tuned compact/balanced). Validation pending; no claimed improvement.
@@ -228,8 +230,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Backend/E2E/Kubernetes and latest Load CI five-case matrix; compare default/tuned completion, HTTP latency, sampled memory and correctness. Fix failures before recommending tuned deployment; default remains unchanged.
-2. Complete final validation, study/deployment documentation and public deployment hardening. Compact default passed constrained test; validate actual host before committing to VPS size. No paid resources without owner approval. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
+1. Inspect CI after Dockerfile retry fix 5aeef03 and Load workflow d0f20f3. Verify all five cases including balanced tuned and image build; compare default/tuned measurements. Default remains unchanged.
+2. Follow [release validation checklist](../architecture/release-validation.md), implement real-browser acceptance and public deployment hardening, then complete study/deployment documentation. Compact default passed constrained test; validate actual host before committing to VPS size. No paid resources without owner approval. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
 
 ## Roadmap
 

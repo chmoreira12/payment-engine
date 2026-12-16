@@ -55,3 +55,18 @@ The default remains 10 attempts per tick and 1000 ms fixed delay. The optional c
 To reproduce, set LOAD_OUTBOX_MODE=tuned in addition to the existing resource profile variables. Reports identify both configurations.
 
 Status: compact and balanced default profiles verified; tuned comparison pending.
+
+
+## First tuning comparison (Load CI #5)
+
+Backend #35, E2E #31 and Kubernetes #13 passed. Four of five load cases passed. Balanced tuned failed before workload execution: Ubuntu security package index size mismatch (4660965 versus 4660961 bytes), consistent with a mirror sync. No financial or tuned-balanced runtime result exists for that case. Both Dockerfiles now retry signed package index refresh and curl installation up to three times with bounded download retries and backoff; integrity checks remain enabled. Load CI now triggers on Dockerfile changes.
+
+| Metric | Compact default | Compact tuned |
+| --- | ---: | ---: |
+| Observed completion wall s | 132.089 | 56.713 |
+| Observed completions/s | 7.571 | 17.633 |
+| HTTP acceptances/s | 55.500 | 38.606 |
+| HTTP P95 ms | 489.228 | 617.470 |
+| Sampled simultaneous peak MiB | 1184.802 | 1123.146 |
+
+Jobs 153681907917 and 153681908770 both verified 1000 settled, 2000 entries, ten repeats, zero HTTP errors, reconciled balances and final no OOM/restarts. Observed completion wall time decreased 57.1%, with a slower HTTP intake. Separate runners and single observations limit causal inference; default remains unchanged. Await the full five-case rerun before declaring tuning accepted.
