@@ -60,21 +60,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 180 payments-db ledger-db kafka
           docker compose run --rm --no-deps kafka-init
       - name: Start both services and run payment flow
-        shell: bash
-        run: |
-          java -jar services/payment-service/target/payment-service-0.1.0-SNAPSHOT.jar > payment.log 2>&1 &
-          payment_pid=$!
-          java -jar services/transaction-processor/target/transaction-processor-0.1.0-SNAPSHOT.jar > processor.log 2>&1 &
-          processor_pid=$!
-          trap 'kill "$payment_pid" "$processor_pid" 2>/dev/null || true' EXIT
-          for port in 8081 8082; do
-            for attempt in $(seq 1 90); do
-              if curl -fsS "http://127.0.0.1:$port/actuator/health" >/dev/null; then break; fi
-              sleep 1
-            done
-            curl -fsS "http://127.0.0.1:$port/actuator/health"
-          done
-          python3 tests/e2e/payment_flow.py
+        run: python3 tests/e2e/run_suite.py
       - name: Diagnostics
         if: failure()
         run: |
