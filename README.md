@@ -164,6 +164,8 @@ The processor returns its own durable outcome, original amount and accounts, jou
 
 End-to-End CI now also kills and restarts the processor JVM and stops/restarts the Payment Service PostgreSQL container, checking that a queued request settles once and that a request not durably accepted during database downtime can be retried with the same key. The Python suite owns the JVMs and cleans up its own processes. These additional tests require a fresh disposable stack; see the checkpoint for actual validation.
 
+Additional acceptance scenarios now use a test-classpath-only launcher to halt the processor after the real ledger transaction commits but before the request listener returns, then verify redelivery of the identical Kafka topic/partition/offset without a second journal or outcome. The launcher is not packaged in the production JAR and introduces no public fault endpoint. The suite also stops ledger-db until a request is quarantined in the DLT, restores the database, checks authoritative absence of a financial effect, and republishes the original event only inside the disposable test environment. See the checkpoint for actual CI evidence; no general-purpose replay endpoint is exposed.
+
 See [reconciliation and recovery](docs/architecture/reconciliation-and-recovery.md).
 
 ## Continuous integration
