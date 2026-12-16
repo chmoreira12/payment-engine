@@ -8,6 +8,8 @@ on:
       - 'compose.apps.yaml'
       - 'compose.observability.yaml'
       - 'compose.tracing.yaml'
+      - 'compose.hardened.yaml'
+      - 'infrastructure/deployment/**'
       - 'infrastructure/tracing/**'
       - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
@@ -26,6 +28,8 @@ on:
       - 'compose.apps.yaml'
       - 'compose.observability.yaml'
       - 'compose.tracing.yaml'
+      - 'compose.hardened.yaml'
+      - 'infrastructure/deployment/**'
       - 'infrastructure/tracing/**'
       - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
@@ -150,6 +154,18 @@ jobs:
           "$RUNNER_TEMP/browser-venv/bin/python" -m playwright install --with-deps chromium
       - name: Verify real Chromium financial flow
         run: '"$RUNNER_TEMP/browser-venv/bin/python" tests/containers/browser.py'
+      - name: Restart console with hardened gateway
+        run: |
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml down -v
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.hardened.yaml up -d --no-build --wait --wait-timeout 240 console
+      - name: Verify hardened gateway browser flow
+        run: |
+          python3 tests/containers/smoke.py
+          "$RUNNER_TEMP/browser-venv/bin/python" tests/containers/browser.py
+        env:
+          HARDENED_GATEWAY: "true"
+      - name: Verify hardened boundary
+        run: python3 tests/containers/hardened.py
       - name: Diagnostics
         if: failure() && steps.stack.outcome != 'skipped'
         run: |
@@ -157,4 +173,6 @@ jobs:
           docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml logs --no-color --tail 80
       - name: Remove disposable stack
         if: always() && steps.stack.outcome != 'skipped'
-        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml down -v
+        run: |
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.hardened.yaml down -v
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml down -v

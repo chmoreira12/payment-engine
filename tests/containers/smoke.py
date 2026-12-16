@@ -62,7 +62,10 @@ def main():
     token = api("/payment-api/api/v1/auth/token", body={
         "username": "local-demo", "password": os.environ["DEMO_OPERATOR_PASSWORD"],
     })["accessToken"]
-    assert api("/payment-api/api/v1/operations/lab/availability", token=token)["enabled"] is False
+    if os.environ.get("HARDENED_GATEWAY") == "true":
+        assert request("/payment-api/api/v1/operations/lab/availability", token=token)[0] == 404
+    else:
+        assert api("/payment-api/api/v1/operations/lab/availability", token=token)["enabled"] is False
     key = str(uuid.uuid4())
     body = {"sourceAccountId": A, "destinationAccountId": B, "amount": "5.00", "currency": "BRL"}
     path = "/payment-api/api/v1/payments"
