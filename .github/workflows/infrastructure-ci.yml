@@ -6,6 +6,8 @@ on:
     paths:
       - 'compose.yaml'
       - 'compose.apps.yaml'
+      - 'compose.observability.yaml'
+      - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
       - 'services/**/.dockerignore'
       - 'frontend/Dockerfile'
@@ -18,6 +20,8 @@ on:
     paths:
       - 'compose.yaml'
       - 'compose.apps.yaml'
+      - 'compose.observability.yaml'
+      - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
       - 'services/**/.dockerignore'
       - 'frontend/Dockerfile'
@@ -74,7 +78,7 @@ jobs:
 
   application-images:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Generate disposable passwords
@@ -97,25 +101,38 @@ jobs:
           echo "JWT_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
           echo "DEMO_OPERATOR_PASSWORD=$operator" >> "$GITHUB_ENV"
           echo "DEMO_PAYMENT_PASSWORD=$payment" >> "$GITHUB_ENV"
+      - name: Generate disposable observability credentials
+        run: |
+          metrics=$(openssl rand -hex 24)
+          grafana=$(openssl rand -hex 24)
+          echo "::add-mask::$metrics"
+          echo "::add-mask::$grafana"
+          install -d -m 700 infrastructure/observability/.secrets
+          printf '%s' "$metrics" > infrastructure/observability/.secrets/metrics-password
+          chmod 444 infrastructure/observability/.secrets/metrics-password
+          echo "METRICS_SCRAPE_PASSWORD=$metrics" >> "$GITHUB_ENV"
+          echo "GRAFANA_ADMIN_PASSWORD=$grafana" >> "$GITHUB_ENV"
       - name: Validate application configuration
-        run: docker compose -f compose.yaml -f compose.apps.yaml config --quiet
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml config --quiet
       - name: Build application images
-        run: docker compose -f compose.yaml -f compose.apps.yaml build
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml build
       - name: Start complete disposable stack
         id: stack
-        run: docker compose -f compose.yaml -f compose.apps.yaml up -d --wait --wait-timeout 240 console
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml up -d --wait --wait-timeout 240 console prometheus grafana
       - name: Verify non-root runtime users
         run: |
           for service in payment-service transaction-processor console; do
-            test "$(docker compose -f compose.yaml -f compose.apps.yaml exec -T "$service" id -u)" != 0
+            test "$(docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml exec -T "$service" id -u)" != 0
           done
       - name: Verify containerized application flow
         run: python3 tests/containers/smoke.py
+      - name: Verify protected metrics and Grafana provisioning
+        run: python3 tests/containers/observability.py
       - name: Diagnostics
         if: failure() && steps.stack.outcome != 'skipped'
         run: |
-          docker compose -f compose.yaml -f compose.apps.yaml ps -a
-          docker compose -f compose.yaml -f compose.apps.yaml logs --no-color --tail 80
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml ps -a
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml logs --no-color --tail 80
       - name: Remove disposable stack
         if: always() && steps.stack.outcome != 'skipped'
-        run: docker compose -f compose.yaml -f compose.apps.yaml down -v
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml down -v
