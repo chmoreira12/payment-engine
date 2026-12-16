@@ -12,7 +12,8 @@ import urllib.error
 import urllib.request
 import uuid
 
-from payment_flow import SOURCE, DESTINATION, db, http, await_status, main as payment_flow
+from payment_flow import (SOURCE, DESTINATION, REQUEST_TOPIC, db, http, await_status,
+                          produce, main as payment_flow)
 
 
 class Service:
@@ -188,6 +189,55 @@ def commit_window_recovery(processor):
     processor.start()
 
 
+def ledger_database_recovery():
+    subprocess.run(["docker", "compose", "stop", "-t", "10", "ledger-db"],
+                   check=True, timeout=30)
+    try:
+        body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+                "amount": "25.00", "currency": "BRL"}
+        status, pending = http("/api/v1/payments", body, "ledger-outage-" + str(uuid.uuid4()))
+        assert status == 202 and pending["status"] == "PENDING", pending
+        payment_id = str(uuid.UUID(pending["id"]))
+
+        # Two earlier DLT records are intentionally produced by payment_flow.
+        # Keep the ledger down until this request exhausts its consumer retries.
+        output = subprocess.check_output(
+            ["docker", "compose", "exec", "-T", "kafka",
+             "/opt/kafka/bin/kafka-console-consumer.sh", "--bootstrap-server", "kafka:29092",
+             "--topic", REQUEST_TOPIC + ".dlt", "--from-beginning", "--max-messages", "3",
+             "--timeout-ms", "150000"], text=True, timeout=180)
+        matches = []
+        for line in output.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and event.get("paymentId") == payment_id:
+                matches.append(line)
+        assert len(matches) == 1, "Expected the failed request in DLT"
+        original = json.loads(db("payments-db", f"SELECT payload::text FROM payment_outbox WHERE payment_id = '{payment_id}'"))
+        assert json.loads(matches[0]) == original
+        assert http("/api/v1/payments/" + payment_id)[1]["status"] == "PENDING"
+        print("PASS: actual ledger DB outage quarantines original request without business rejection", flush=True)
+    finally:
+        subprocess.run(["docker", "compose", "up", "-d", "--wait", "--wait-timeout", "120", "ledger-db"],
+                       check=True, timeout=150)
+
+    assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE payment_id = '{payment_id}'") == "0"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "0"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "375.00"
+
+    # Controlled replay only inside this isolated acceptance test, after
+    # checking authoritative state. Preserve the exact original event identity.
+    produce(REQUEST_TOPIC, SOURCE, matches[0])
+    assert await_status(payment_id, "COMPLETED")["journalId"]
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "350.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "650.00"
+    print("PASS: verified original DLT request replay after ledger DB recovery settles once", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -200,6 +250,7 @@ def main():
         processor_recovery(processor)
         payment_database_recovery()
         commit_window_recovery(processor)
+        ledger_database_recovery()
 
 
 if __name__ == "__main__":
