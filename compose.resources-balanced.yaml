@@ -1,0 +1,52 @@
+# Experimental runtime container budgets; not a host/VPS memory guarantee.
+services:
+  payment-service:
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 0.75
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx320m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=32m -Xss512k"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+      SERVER_TOMCAT_THREADS_MAX: "32"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
+  transaction-processor:
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 0.75
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx320m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=32m -Xss512k"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+      SERVER_TOMCAT_THREADS_MAX: "32"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "4"
+  payments-db:
+    mem_limit: 320m
+    memswap_limit: 320m
+    cpus: 0.75
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB"]
+  ledger-db:
+    mem_limit: 320m
+    memswap_limit: 320m
+    cpus: 0.75
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB"]
+  kafka:
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 0.75
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms384m -Xmx384m"
+      KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:MaxDirectMemorySize=64m"
+      KAFKA_NUM_NETWORK_THREADS: "2"
+      KAFKA_NUM_IO_THREADS: "4"
+      KAFKA_BACKGROUND_THREADS: "4"
+  kafka-init:
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.50
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms32m -Xmx96m"
+  console:
+    mem_limit: 64m
+    memswap_limit: 64m
+    cpus: 0.25
