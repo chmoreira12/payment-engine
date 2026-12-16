@@ -18,6 +18,10 @@ const BASE = '/payment-api/api/v1';
 export class PaymentApi {
   private readonly http = inject(HttpClient);
 
+  labAvailability(): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(BASE + '/operations/lab/availability', { timeout: 10000 });
+  }
+
   summary(): Observable<PaymentSummary> {
     return this.http.get<PaymentSummary>(BASE + '/operations/payments/summary', { timeout: 10000 });
   }
