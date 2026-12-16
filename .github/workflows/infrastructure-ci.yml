@@ -1,0 +1,50 @@
+name: Infrastructure CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'compose.yaml'
+      - '.github/workflows/infrastructure-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'compose.yaml'
+      - '.github/workflows/infrastructure-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate disposable database passwords
+        run: |
+          echo "PAYMENTS_DB_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "LEDGER_DB_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Start infrastructure
+        run: docker compose up -d --wait --wait-timeout 180 payments-db ledger-db kafka
+      - name: Provision payment topics
+        run: docker compose run --rm --no-deps kafka-init
+      - name: Check both databases via TCP authentication
+        run: |
+          test "$(docker compose exec -T payments-db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select current_database()"')" = payments
+          test "$(docker compose exec -T ledger-db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select current_database()"')" = ledger
+      - name: Verify topic partitions
+        run: |
+          set -e
+          for topic in payments.requested.v1 payments.outcomes.v1; do
+            description=$(docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --describe --topic "$topic")
+            printf '%s\n' "$description"
+            grep -Eq 'PartitionCount:[[:space:]]*3([[:space:]]|$)' <<< "$description"
+            grep -Eq 'ReplicationFactor:[[:space:]]*1([[:space:]]|$)' <<< "$description"
+          done
+      - name: Stop infrastructure
+        if: always()
+        run: docker compose down -v
