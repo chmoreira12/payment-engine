@@ -1,6 +1,7 @@
 package io.paymentengine.payment;
 
 import org.junit.jupiter.api.Test;
+import io.paymentengine.payment.operations.PaymentOperationsService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import io.paymentengine.payment.outbox.OutboxRelayRepository;
@@ -370,6 +371,32 @@ class PaymentServiceApplicationTest {
         assertThat(relay.relayNext()).isEqualTo(OutboxRelayWorker.Result.EMPTY);
         assertThat(recordsFor(first, 1)).hasSize(1);
         assertThat(recordsFor(second, 1)).hasSize(1);
+    }
+
+    @Autowired
+    private PaymentOperationsService operations;
+
+    @Test
+    void reportsStalePaymentsAndDeferredOutboxWithoutChangingStatus() {
+        assertThat(operations.inspect().oldestPendingAgeSeconds()).isZero();
+        UUID eventId = enqueue();
+        jdbc.update("""
+                UPDATE payment_outbox SET failure_count = 1, next_attempt_at = now() + interval '5 seconds'
+                WHERE event_id = ?
+                """, eventId);
+        jdbc.update("""
+                UPDATE payments SET created_at = now() - interval '90 seconds'
+                WHERE id = (SELECT payment_id FROM payment_outbox WHERE event_id = ?)
+                """, eventId);
+
+        var summary = operations.inspect();
+        assertThat(summary.pendingPayments()).isEqualTo(1);
+        assertThat(summary.stalePendingPayments()).isEqualTo(1);
+        assertThat(summary.unpublishedEvents()).isEqualTo(1);
+        assertThat(summary.deferredEvents()).isEqualTo(1);
+        assertThat(summary.oldestPendingAgeSeconds()).isGreaterThanOrEqualTo(90);
+        assertThat(summary.rejectedPayments()).isZero();
+        assertThat(isPublished(eventId)).isFalse();
     }
 
     @LocalServerPort
