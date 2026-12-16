@@ -75,3 +75,32 @@ export interface StatementEntry {
   readonly currency: string;
   readonly createdAt: string;
 }
+
+export type PublicationState = 'PENDING' | 'RETRY_PENDING' | 'PUBLISHED';
+
+export interface OutboxEvent {
+  readonly eventId: string;
+  readonly paymentId: string;
+  readonly eventType: 'PaymentRequested' | 'PaymentCompleted' | 'PaymentRejected';
+  readonly topic: string;
+  readonly eventKey: string;
+  readonly createdAt: string;
+  readonly publishedAt: string | null;
+  readonly failureCount: number;
+  readonly nextAttemptAt: string | null;
+  readonly state: PublicationState;
+}
+
+export interface LedgerPaymentSnapshot {
+  readonly paymentId: string;
+  readonly sourceAccountId: string;
+  readonly destinationAccountId: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly status: 'COMPLETED' | 'REJECTED';
+  readonly journalId: string | null;
+  readonly reasonCode: string | null;
+  readonly processedAt: string;
+  readonly outcomeEventId: string | null;
+  readonly outcomePublishedAt: string | null;
+}
