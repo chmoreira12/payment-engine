@@ -62,3 +62,16 @@ export interface CreatePayment {
   readonly amount: string;
   readonly currency: 'BRL';
 }
+
+export type StatementDirection = 'DEBIT' | 'CREDIT';
+
+export interface StatementEntry {
+  readonly journalId: string;
+  readonly paymentId: string | null;
+  readonly kind: 'OPENING' | 'PAYMENT';
+  readonly direction: StatementDirection;
+  readonly counterpartyAccountId: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly createdAt: string;
+}

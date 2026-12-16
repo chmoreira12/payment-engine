@@ -30,6 +30,29 @@ describe('typed service clients', () => {
     http.verify();
   });
 
+  it('reads account detail and parameterized journal statements from the ledger only', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const ledger = TestBed.inject(LedgerApi);
+    const http = TestBed.inject(HttpTestingController);
+    const id = '44d56a27-c613-448d-8b31-95e4545d5dd9';
+    const path = '/ledger-api/api/v1/accounts/' + id;
+    ledger.account(id).subscribe();
+    const detail = http.expectOne(path);
+    expect(detail.request.method).toBe('GET');
+    detail.flush({ id, balance: '1000.00', name: 'Demo A', active: true, currency: 'BRL' });
+    ledger.statement(id, { page: 2, size: 10, direction: 'DEBIT',
+      from: '2026-12-14T00:00:00Z', to: '2026-12-16T00:00:00Z' }).subscribe();
+    const statement = http.expectOne(request => request.url === path + '/statement');
+    expect(statement.request.method).toBe('GET');
+    expect(statement.request.params.get('page')).toBe('2');
+    expect(statement.request.params.get('size')).toBe('10');
+    expect(statement.request.params.get('direction')).toBe('DEBIT');
+    expect(statement.request.params.get('from')).toBe('2026-12-14T00:00:00Z');
+    expect(statement.request.params.get('to')).toBe('2026-12-16T00:00:00Z');
+    statement.flush({ items: [], page: 2, size: 10, hasNext: false });
+    http.verify();
+  });
+
   it('submits an exact decimal string with the supplied idempotency key', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const api = TestBed.inject(PaymentApi);
