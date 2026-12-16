@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 60775493b09a009f2540782d7444220f88c2a973
+Latest implementation/test commit: a93fae7d11f36ebb44ae3b499ee6ff6f0543b0f9
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -59,6 +59,9 @@ Small but technically substantial financial payment engine for the owner's Java 
 - 6bea9fe3fa503ce8b58bc812daeffc76bd18d639 — Transactions standalone lazy page, payment form, filtered history, detail and bounded status watcher.
 - 60775493b09a009f2540782d7444220f88c2a973 — require confirmed HTTP 202 with payment identity/status before clearing retry record; cancel superseded history requests; component tests for ambiguous retry/recreation, filters and terminal watcher.
 
+- 00e111fb83f7a8db2779de4c3ea2c0ca389e025e — typed LedgerApi account detail and statement methods, StatementEntry/Direction models and HTTP contract test.
+- a93fae7d11f36ebb44ae3b499ee6ff6f0543b0f9 — operator-only Accounts & ledger lazy route with ten-row account and statement pages, account selection, authoritative balance, journal correlation, direction/UTC date filters, manual refresh, independent error states, cancellation and three component tests.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
@@ -74,9 +77,10 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Read APIs: payment history scoped by callerScope, JPA Specifications and indexed sort; ledger account list/detail and statements use only the processor database, customer accounts only, decimal strings. Zero-based offset pages max index 10000 and max size 100; date from inclusive/to exclusive; stable timestamp/UUID sort. History includes totals; accounts/statements use size+1 and hasNext. Separate page requests may shift under concurrent writes. Payment history requires payments scope; processor ledger reads require operations scope; local only. Event metadata listing and detail implemented on both services; see validation below.
 - Event Monitor read API: GET /api/v1/operations/outbox and /{eventId} on both ports. Payment requests scoped by caller; processor outcomes are local operations-wide data. Optional paymentId/state/date filters, bounded offset pagination. PENDING/RETRY_PENDING/PUBLISHED are publication metadata, not financial or Kafka delivery status. Failure count survives publication; next attempt null when published. No payloads, DLT records, direct Kafka browsing or mutation. Independent snapshots; correlate by payment ID. Operations scope required on both event endpoints; request metadata remains caller-scoped.
 - Security: RS256 JWT issuer Payment Service only; processor receives public verification key only. Required base64 DER JWT_PRIVATE_KEY (PKCS#8) and JWT_PUBLIC_KEY (X.509), distinct 16–72 UTF-8 byte DEMO_OPERATOR_PASSWORD and DEMO_PAYMENT_PASSWORD, BCrypt in-memory accounts local-demo (payments+operations) and second-demo (payments only). Tokens expire in 900s; issuer payment-engine, audience payment-engine-api, allowed subjects, signature and timestamp validation. Stateless bearer only, no cookies or Basic auth; CSRF disabled for this explicit bearer-only API. Minimal health probes public, other routes deny by default. No refresh/revocation, rate limiting, account ownership, TLS, IdP, Kafka ACLs or production key management; do not publicly deploy. Operator global summaries/outcomes are intentionally privileged; payment history and request outbox remain caller-scoped. Both payment-enabled users may submit against shared fictional accounts; this is not tenant-level account isolation.
-- Angular frontend is an operations console, not a bank UI. Dark navy/teal identity, standalone and strict TS, lazy routes, responsive shell; no chart/UI library yet. Development proxy uses separate prefixes and rewrites to the existing service paths. Token only in memory; decoded claims guide UI, never substitute for backend authorization. Expiry, logout and 401 clear the current session; reload requires login. Operator routes guarded; payment-only users see Transactions. Dashboard and Transactions read actual service contracts; other financial pages remain placeholders explicitly marked integration-pending. No signing secrets or credentials in frontend. No real browser-to-backend validation yet. Local npm registry DNS unavailable; recovered generated lockfile from CI read-only log export, checked root dependencies, expected size, JSON structure, 577 entries and public npm registry origins. CI and downloaded artifact reported matching SHA-256 db878b75b150f5a2a4f68c93caaee73b9cda004abac1364db3a511983ec9d7c6. Lockfile committed; temporary logging removed and npm ci required. No elevated workflow permissions.
+- Angular frontend is an operations console, not a bank UI. Dark navy/teal identity, standalone and strict TS, lazy routes, responsive shell; no chart/UI library yet. Development proxy uses separate prefixes and rewrites to the existing service paths. Token only in memory; decoded claims guide UI, never substitute for backend authorization. Expiry, logout and 401 clear the current session; reload requires login. Operator routes guarded; payment-only users see Transactions. Dashboard, Transactions and Accounts & ledger read actual service contracts; other financial pages remain placeholders explicitly marked integration-pending. No signing secrets or credentials in frontend. No real browser-to-backend validation yet. Local npm registry DNS unavailable; recovered generated lockfile from CI read-only log export, checked root dependencies, expected size, JSON structure, 577 entries and public npm registry origins. CI and downloaded artifact reported matching SHA-256 db878b75b150f5a2a4f68c93caaee73b9cda004abac1364db3a511983ec9d7c6. Lockfile committed; temporary logging removed and npm ci required. No elevated workflow permissions.
 - Dashboard requests four independent snapshots concurrently (10s per HTTP request). Each response has its own success/failure state; previous results cleared on refresh, no fabricated fallback metrics. Operator global counts are distinct from scoped history. Reconciliation includes clearing and only checks local ledger; account list excludes clearing and is limited to first five. Exact monetary strings formatted without Number conversion; no chart library. No automatic polling or financial mutation. Last refresh attempt is a client timestamp, not atomic cross-service consistency. Browser-to-live-backend acceptance still pending.
 - Transactions: both authorized demo users can submit, inspect their own payment history and use known fictional seed UUIDs in either direction. Amount stays a decimal string; backend is authoritative. Generate UUID key and persist exact payload before sending; caller-scoped sessionStorage retains fictional metadata on ambiguous response/reload within same tab. No auth token or password stored. Storage failure prevents sending a new request. Explicit retry reuses key and locked payload; explicit abandonment requires acknowledgement and is not cancellation. Browser/tab storage loss can lose the record. HTTP 202 with identity/status clears draft; PENDING is not settlement. Watch uses non-overlapping GET requests every two seconds for at most 30 seconds, ends on terminal state/error/destruction; manual watch can resume. History uses ten rows, status/account/date filters (UTC, exclusive end), bounded offset pagination and cancellation of superseded reads. No new dependency.
+- Accounts & ledger uses read-only Transaction Processor endpoints. Accounts list excludes clearing; opening entries show their clearing counterparty and null payment ID. Exact BRL strings are formatted without floating point; no balance computed from filtered/partial history. Account and journal reads are independent snapshots. Selection resets statement filters/page and cancels previous detail/statement requests; refresh preserves applied filters/page and clears stale results. Missing/error responses are distinct from zero or empty data. No new dependency or backend change.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -105,8 +109,10 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Transactions foundations: Frontend CI #8 (49697640329) success.
 - Transactions page: Frontend CI #9 (49697766558) success, production build and 10 Vitest tests passed.
 - Transactions component acceptance: Frontend CI #10 (49697852397): completed, success. Tests  13 passed (13).
+- Ledger API clients: Frontend CI #11 (49698411473) completed success. Tests  14 passed (14).
+- Accounts & ledger page: Frontend CI #12 (49698532611): in_progress, pending
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
-- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Transactions component validation as recorded above; no coverage percentage or load metrics measured.
+- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Accounts & ledger component validation as recorded above; no coverage percentage or load metrics measured.
 
 ## Running
 
@@ -114,9 +120,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Inspect Frontend CI #10 for 60775493b09a009f2540782d7444220f88c2a973, confirm all component tests and fix actual failures.
-2. Live proxy/browser acceptance remains pending; tool blocked attempted workflow creation. Verify via permitted local/CI workflow before claiming browser integration. Do not circumvent tool restrictions.
-3. Build Accounts & ledger statements, Event Monitor correlation, Infrastructure and bounded Engineering Lab. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
+1. Inspect latest Frontend CI for a93fae7d11f36ebb44ae3b499ee6ff6f0543b0f9, confirm account selection cancellation, filtering, refresh and failure tests; fix actual failures.
+2. Build Event Monitor UI with typed outbox read clients, independent request/outcome snapshots and payment ID correlation; represent publication states separately from financial outcomes. Then Infrastructure and bounded Engineering Lab.
+3. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 4. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
 ## Roadmap
@@ -137,9 +143,10 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Angular foundation/login/role-aware shell (CI passed)
 - [x] Committed npm lockfile and reproducible CI install (CI passed)
 - [x] API-backed dashboard (build and unit tests passed)
-- [ ] Transactions (implemented; component CI evidence above)
+- [x] Transactions (build and 13 frontend tests passed)
 - [ ] Live proxy/browser acceptance
-- [ ] Accounts, Event Monitor, Infrastructure and Engineering Lab
+- [ ] Accounts & ledger (implemented; CI status above)
+- [ ] Event Monitor, Infrastructure and Engineering Lab
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
