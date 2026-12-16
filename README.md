@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline implemented, with execution status in the checkpoint. Production-like deployment remains pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline and SonarQube Community Build integration implemented, with execution status in the checkpoint. Production-like deployment remains pending.
 
 ## Purpose
 
@@ -39,7 +39,11 @@ Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/
 
 ## Local Jenkins verification
 
-An independent Jenkins Declarative Pipeline is defined in [Jenkinsfile](Jenkinsfile). It uses a trusted Linux agent with Java 21, Maven 3.9.x, Node 22.16.0 and Docker for Testcontainers; the local controller uses Jenkins LTS 2.580.3 and listens only on loopback port 8090. Both Java services run clean verify, publish JUnit XML and archive their JARs and JaCoCo reports; Angular uses npm ci, production build and JUnit-exporting unit tests. The pipeline runs stages sequentially, fails on unsuccessful verification, and does not deploy or publish images. GitHub Actions remains independent and active. See [local Jenkins setup](docs/architecture/jenkins-local.md) for the controller, trusted agent, plugins and manual job configuration. Actual Jenkins execution is pending; GitHub CI results alone do not prove Jenkins execution.
+An independent Jenkins Declarative Pipeline is defined in [Jenkinsfile](Jenkinsfile). It uses a trusted Linux agent with Java 21, Maven 3.9.x, Node 22.16.0 and Docker for Testcontainers; the local controller uses Jenkins LTS 2.580.3 and listens only on loopback port 8090. Both Java services run clean verify, publish JUnit XML and archive their JARs and JaCoCo reports; Angular uses npm ci, production build and JUnit-exporting unit tests. The pipeline runs stages sequentially, fails on unsuccessful verification, and does not deploy or publish images. GitHub Actions remains independent and active. See [local Jenkins setup](docs/architecture/jenkins-local.md) for the controller, trusted agent, plugins and manual job configuration. Actual Jenkins execution is pending; GitHub CI results alone do not prove Jenkins execution. By default Jenkins additionally requires both backend SonarQube quality gates; explicitly disable RUN_SONAR for verification-only builds.
+
+## Local SonarQube and quality gates
+
+The independent [SonarQube stack](infrastructure/sonarqube/compose.yaml) uses Community Build 26.12.0.136340 and a dedicated PostgreSQL 17.6 database, available only on http://127.0.0.1:9000. It is not part of the paid hosting plan. The two backend projects use separate analysis keys and project-scoped tokens; Maven imports real JaCoCo and Surefire reports, and the scanner waits for the server's quality gate. SonarQube CI creates a separate disposable instance on a runner and archives actual measures and gate results. See [local SonarQube setup and quality policy](docs/architecture/sonarqube-local.md). No analysis or coverage percentage is claimed until verified.
 
 ## Running the project
 

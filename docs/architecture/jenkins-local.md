@@ -4,7 +4,7 @@ Status: implemented, actual Jenkins controller/agent execution pending. See the 
 
 ## Decision
 
-Keep Jenkins as a local, independent CI engine alongside GitHub Actions. Do not deploy it to a public VPS or expose it over the internet. Jenkins does not need the payment demo databases, signing keys, Kafka credentials or production credentials: the Java integration tests create disposable Testcontainers. Jenkins does not deploy anything. SonarQube integration and quality gate are a separate milestone.
+Keep Jenkins as a local, independent CI engine alongside GitHub Actions. Do not deploy it to a public VPS or expose it over the internet. Jenkins does not need the payment demo databases, signing keys, Kafka credentials or production credentials: the Java integration tests create disposable Testcontainers. Jenkins does not deploy anything. SonarQube integration now uses local project-scoped credentials and scanner-based quality gate waiting; see [SonarQube setup](sonarqube-local.md).
 
 Use the official Jenkins LTS 2.580.3 Java 21 image (see [Jenkins Docker instructions](https://www.jenkins.io/doc/book/installing/docker/)). The controller uses a named persistent volume for Jenkins home, bound to localhost:8090, no Docker socket, no privileged mode. The local Linux build agent runs separately under a trusted dedicated account with a Docker daemon available for Testcontainers. Access to Docker grants powerful host privileges; never allow unreviewed PRs or arbitrary remote jobs on this agent. Prefer an isolated build VM if available.
 
@@ -17,7 +17,7 @@ docker compose -f infrastructure/jenkins/compose.yaml up -d
 docker compose -f infrastructure/jenkins/compose.yaml ps
 ```
 
-Open http://127.0.0.1:8090. Complete the initial setup wizard. The initial unlock secret can be read locally using docker compose -f infrastructure/jenkins/compose.yaml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword. Keep it private; never paste into logs or commits. Create an administrator account, keep authentication and CSRF protection enabled. Install compatible Pipeline (including Declarative and SCM checkout), Git and JUnit plugins. Record actual installed versions in the checkpoint after the first real run. Plugins are installed interactively, not pinned by this Compose file. Set the built-in node executors to zero.
+Open http://127.0.0.1:8090. Complete the initial setup wizard. The initial unlock secret can be read locally using docker compose -f infrastructure/jenkins/compose.yaml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword. Keep it private; never paste into logs or commits. Create an administrator account, keep authentication and CSRF protection enabled. Install compatible Pipeline (including Declarative and SCM checkout), Git, Credentials Binding and JUnit plugins. Record actual installed versions in the checkpoint after the first real run. Plugins are installed interactively, not pinned by this Compose file. Set the built-in node executors to zero.
 
 ## 2. Connect the Linux build agent
 
@@ -27,7 +27,7 @@ In Manage Jenkins → Nodes, create a permanent agent named payment-engine-linux
 
 ## 3. Configure a Pipeline job
 
-Create a Pipeline named payment-engine-verify. Set Pipeline script from SCM, Git repository https://github.com/chmoreira12/payment-engine.git, branch */main, script path Jenkinsfile. Use no credentials for public checkout. Build only the reviewed main branch, manually; no public PR triggers or externally accessible build endpoint. Optionally use Jenkins' authenticated Declarative linter before the first run (see [Pipeline development tools](https://www.jenkins.io/doc/book/pipeline/development/)). Run Build Now and inspect stages, console log, test results and artifacts.
+Create a Pipeline named payment-engine-verify. Set Pipeline script from SCM, Git repository https://github.com/chmoreira12/payment-engine.git, branch */main, script path Jenkinsfile. Use no credentials for public checkout. Build only the reviewed main branch, manually; no public PR triggers or externally accessible build endpoint. Optionally use Jenkins' authenticated Declarative linter before the first run (see [Pipeline development tools](https://www.jenkins.io/doc/book/pipeline/development/)). Configure both SonarQube project tokens in Jenkins Credentials as Secret text (IDs sonar-payment-service-token and sonar-transaction-processor-token); set JAVA_HOME to JDK 21 on the agent. Start local SonarQube first. Build with Parameters, RUN_SONAR=true (default), requires both quality gates. RUN_SONAR=false explicitly runs verification without Sonar; it must not be represented as a gate pass. Inspect stages, console log, test results and artifacts.
 
 ## Pipeline
 
@@ -38,12 +38,14 @@ Create a Pipeline named payment-engine-verify. Set Pipeline script from SCM, Git
 | Payment Service | mvn -B -ntp -f services/payment-service/pom.xml clean verify; require Surefire XML and JaCoCo XML |
 | Transaction Processor | mvn -B -ntp -f services/transaction-processor/pom.xml clean verify; same report checks |
 | Operations Console | npm ci, npm run build, npm run test:ci; require JUnit XML and browser index.html |
+| Payment Service Quality Gate | Project-scoped token, Maven scanner, actual server gate |
+| Transaction Processor Quality Gate | Separate token, Maven scanner, actual server gate |
 
-Maven tests run against disposable Testcontainers; there is no skip-tests flag in Jenkins verification. JUnit publisher records available reports even on failed stages. A successful stage requires actual nonempty coverage/test XML or frontend build output; missing reports cannot silently count as successful verification. Successful Java stages archive the runnable JAR and JaCoCo HTML/XML; successful frontend stage archives the production browser bundle. Reports are not a SonarQube quality gate. Builds run sequentially, no concurrency on this job, 45-minute timeout, retain ten build histories and five artifact sets. A failure stops subsequent stages. The ordinary npm test command remains available for local console reporting; npm run test:ci emits frontend/test-results/junit.xml and is shared by GitHub Actions. See [Angular v21 test CLI](https://v21.angular.dev/cli/test).
+Maven tests run against disposable Testcontainers; there is no skip-tests flag in Jenkins verification. JUnit publisher records available reports even on failed stages. A successful stage requires actual nonempty coverage/test XML or frontend build output; missing reports cannot silently count as successful verification. Successful Java stages archive the runnable JAR and JaCoCo HTML/XML; successful frontend stage archives the production browser bundle. Reports alone are not a SonarQube quality gate; both scan stages with RUN_SONAR=true wait for real server decisions and fail on error/timeout. If the first gate fails, normal sequential Jenkins execution stops before the second. Builds run sequentially, no concurrency on this job, 45-minute timeout, retain ten build histories and five artifact sets. A failure stops subsequent stages. The ordinary npm test command remains available for local console reporting; npm run test:ci emits frontend/test-results/junit.xml and is shared by GitHub Actions. See [Angular v21 test CLI](https://v21.angular.dev/cli/test).
 
 ## Verification and shutdown
 
-The first real Jenkins acceptance requires all stages green, Maven and Angular JUnit reports, both JaCoCo XML/HTML archives, two runnable JARs and static Angular output. Record Jenkins version, plugin versions, build number, commit and test counts from actual results. GitHub Actions validates the same core build commands, but does not execute Jenkinsfile. Controller setup, agent connection, declarative lint and actual build remain pending until an available Jenkins instance is run.
+The first real Jenkins acceptance with RUN_SONAR=true requires both actual gates green and all stages green, Maven and Angular JUnit reports, both JaCoCo XML/HTML archives, two runnable JARs and static Angular output. Record Jenkins version, plugin versions, build number, commit and test counts from actual results. GitHub Actions validates the same core build commands, but does not execute Jenkinsfile. Controller setup, agent connection, declarative lint and actual build remain pending until an available Jenkins instance is run.
 
 Stop the controller without deleting its configuration:
 
