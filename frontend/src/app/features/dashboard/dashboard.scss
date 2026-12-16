@@ -1,0 +1,49 @@
+:host { display: block; }
+.page { max-width: 1440px; margin-inline: auto; display: grid; gap: 1.2rem; }
+.page-header, .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.eyebrow, .source { color: var(--accent); font-size: .68rem; font-weight: 700; letter-spacing: .12em; }
+h1 { font-size: clamp(1.9rem, 3vw, 2.8rem); letter-spacing: -.045em; margin: .4rem 0; }
+h2 { font-size: 1rem; margin: 0; font-weight: 700; }
+.muted, .footnote, small { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.page-header .muted { margin: .4rem 0; font-size: .9rem; }
+.refresh { background: var(--surface); border: 1px solid var(--border); color: inherit; border-radius: 8px; padding: .7rem 1rem; font-size: .83rem; }
+.snapshot { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; font-size: .78rem; color: var(--muted); }
+.snapshot-dot { width: 7px; height: 7px; background: var(--muted); border-radius: 50%; }
+.snapshot .muted { margin-left: auto; }
+.metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .8rem; }
+.panel { background: var(--surface); border: 1px solid var(--border); padding: 1.2rem; border-radius: 12px; min-width: 0; margin: 0; }
+.metric { display: grid; gap: .55rem; }
+.metric-label { color: var(--muted); font-size: .78rem; }
+.value { font-size: 2.15rem; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.good { color: var(--accent); }
+.amber { color: #f2c277; }
+.backlog { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
+.backlog div { display: grid; gap: .35rem; }
+.backlog strong { font-size: 1.2rem; }
+.backlog p { grid-column: 1/-1; margin: 0; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.section-heading a { color: var(--accent); font-size: .78rem; text-decoration: none; }
+.integrity { background: #143830; border: 1px solid #2a554b; color: var(--accent); padding: .85rem; border-radius: 8px; margin: 1rem 0; display: grid; gap: .2rem; }
+.integrity.warn { color: #ffb5b5; background: #40252d; border-color: #74444c; }
+dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid var(--border); padding: .63rem 0; font-size: .8rem; }
+dt { color: var(--muted); } dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.account { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.account-info { display: flex; gap: .65rem; align-items: center; min-width: 0; }
+.account-info strong { display: block; font-size: .85rem; overflow-wrap: anywhere; }
+.account-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: #1b3142; color: var(--accent); flex-shrink: 0; }
+.account small { display: block; }
+.amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin-top: .8rem; font-size: .78rem; }
+th, td { border-bottom: 1px solid var(--border); padding: .8rem .6rem; text-align: left; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; }
+.identifier { font-family: ui-monospace, monospace; font-size: .7rem; }
+.status { font-size: .65rem; padding: .3rem .45rem; border-radius: 5px; background: #243143; }
+.status[data-status="COMPLETED"] { background: #173b34; color: var(--accent); }
+.status[data-status="PENDING"] { background: #403727; color: #f2c277; }
+.status[data-status="REJECTED"] { background: #40252d; color: #ffb5b5; }
+.error { color: #ffb0b0; font-size: .85rem; }
+.footnote { margin-bottom: 0; }
+@media (max-width: 1050px) { .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } .split { grid-template-columns: 1fr; } }
+@media (max-width: 460px) { .backlog { grid-template-columns: 1fr; } .panel { padding: .9rem; } .account { flex-wrap: wrap; } }
