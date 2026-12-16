@@ -64,6 +64,7 @@ payment:
     scheduler:
       enabled: ${OUTBOX_SCHEDULER_ENABLED:true}
       delay-ms: ${OUTBOX_DELAY_MS:1000}
+      max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
 
 paymentengine:
   metrics:

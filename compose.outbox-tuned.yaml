@@ -1,0 +1,10 @@
+# Optional experimental scheduler overlay; preserves one transaction per event.
+services:
+  payment-service:
+    environment:
+      OUTBOX_DELAY_MS: "250"
+      OUTBOX_MAX_ATTEMPTS: "25"
+  transaction-processor:
+    environment:
+      OUTBOX_DELAY_MS: "250"
+      OUTBOX_MAX_ATTEMPTS: "25"
