@@ -14,6 +14,12 @@
     <p class="muted">Expected on a fresh stack: 10 completed, 90 rejected for insufficient funds, 10 balanced journal pairs, source R$ 0,00 and destination R$ 1.000,00. These are acceptance criteria, not observed data.</p>
   </section>
   <section class="panel">
+    <h2>03 / Asynchronous processing</h2>
+    <p class="muted">Observe actual request publication, financial projections and outcome publication in independent snapshots.</p>
+    <div class="metrics"><div><small>Distinct payments</small><strong>{{ asyncCount }}</strong></div><div><small>Max in flight</small><strong>{{ asyncConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 5,00</strong></div></div>
+    <p class="muted">Expected: 20 completed payments, 20 request events, 20 outcome events and 20 balanced journal pairs. No forced delay or broker controls.</p>
+  </section>
+  <section class="panel">
     <h2>Run one experiment</h2>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (runKey(); as key) {
@@ -23,13 +29,34 @@
       <div class="heading">
         <button class="primary" type="button" (click)="run(ack.checked, 'idempotency')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run idempotency experiment</button>
         <button class="primary" type="button" (click)="run(ack.checked, 'contention')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run balance contention</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'async')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run asynchronous processing</button>
       </div>
     }
-    @if (busy()) { <p class="muted" role="status">{{ mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
+    @if (busy()) { <p class="muted" role="status">{{ mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
   </section>
+  @if (mode() === 'async' && samples().length) {
+    <section class="panel">
+      <h2>Observed asynchronous progress</h2>
+      <p class="muted">Independent reads after submission, not a single atomic snapshot. Counts refer only to the submitted IDs. Short-lived states may not be observed.</p>
+      @if (samples().at(-1); as latest) {
+        <div class="metrics">
+          <div><small>Pending</small><strong>{{ latest.pending }}</strong></div>
+          <div><small>Completed</small><strong>{{ latest.completed }}</strong></div>
+          <div><small>Rejected</small><strong>{{ latest.rejected }}</strong></div>
+          <div><small>Requests published</small><strong>{{ latest.requestPublished }}/{{ asyncCount }}</strong></div>
+          <div><small>Outcomes published</small><strong>{{ latest.outcomePublished }}/{{ asyncCount }}</strong></div>
+        </div>
+      }
+      <div class="table-scroll"><table><thead><tr><th>Elapsed (ms)</th><th>Pending</th><th>Completed</th><th>Rejected</th><th>Request published</th><th>Outcome published</th></tr></thead><tbody>
+        @for (sample of samples(); track $index) {
+          <tr><td>{{ sample.elapsedMs }}</td><td>{{ sample.pending }}</td><td>{{ sample.completed }}</td><td>{{ sample.rejected }}</td><td>{{ sample.requestPublished }}</td><td>{{ sample.outcomePublished }}</td></tr>
+        }
+      </tbody></table></div>
+    </section>
+  }
   @if (result(); as report) {
     <section class="panel">
-      <div class="heading"><h2>{{ mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
+      <div class="heading"><h2>{{ mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
       <p>{{ report.message }}</p>
       <div class="metrics"><div><small>Attempt results</small><strong>{{ report.attempts.length }}</strong></div><div><small>Submission window</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
       @if (contentionResult(); as observed) {
@@ -54,5 +81,5 @@
       <p class="muted">Client-observed timings include the HTTP and proxy path. This is not a benchmark, and absence of a response is not financial rejection.</p>
     </section>
   }
-  <section class="panel"><h2>Next experiments</h2><p class="muted">Additional asynchronous processing and measured throughput scenarios are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
+  <section class="panel"><h2>Next experiments</h2><p class="muted">Measured throughput scenarios are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
 </section>
