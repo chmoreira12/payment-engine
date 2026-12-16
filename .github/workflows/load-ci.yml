@@ -7,6 +7,7 @@ on:
       - 'tests/load/**'
       - 'compose.resources-*.yaml'
       - 'compose.outbox-tuned.yaml'
+      - 'services/**/Dockerfile'
       - 'services/**/OutboxRelayScheduler.java'
       - '.github/workflows/load-ci.yml'
   workflow_dispatch:
