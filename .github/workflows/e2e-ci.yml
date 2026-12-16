@@ -35,9 +35,17 @@ jobs:
             services/payment-service/pom.xml
             services/transaction-processor/pom.xml
       - name: Build applications
+        shell: bash
         run: |
-          mvn -B -ntp -DskipTests -f services/payment-service/pom.xml package
-          mvn -B -ntp -DskipTests -f services/transaction-processor/pom.xml package
+          for service in payment-service transaction-processor; do
+            for attempt in 1 2 3; do
+              if mvn -B -ntp -U -DskipTests -f "services/$service/pom.xml" package; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              sleep $((attempt * 15))
+            done
+          done
       - name: Generate disposable passwords
         run: |
           p=$(openssl rand -hex 24)
@@ -47,6 +55,7 @@ jobs:
           echo "PAYMENTS_DB_PASSWORD=$p" >> "$GITHUB_ENV"
           echo "LEDGER_DB_PASSWORD=$l" >> "$GITHUB_ENV"
       - name: Start fresh infrastructure
+        id: infrastructure
         run: |
           docker compose up -d --wait --wait-timeout 180 payments-db ledger-db kafka
           docker compose run --rm --no-deps kafka-init
@@ -72,8 +81,10 @@ jobs:
           for log in payment.log processor.log; do
             if test -f "$log"; then tail -n 250 "$log"; fi
           done
-          docker compose ps -a
-          docker compose logs --no-color --tail 80
+          if [ -n "$PAYMENTS_DB_PASSWORD" ] && [ -n "$LEDGER_DB_PASSWORD" ]; then
+            docker compose ps -a
+            docker compose logs --no-color --tail 80
+          fi
       - name: Stop disposable infrastructure
-        if: always()
+        if: always() && steps.infrastructure.outcome != 'skipped'
         run: docker compose down -v
