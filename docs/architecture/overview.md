@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## Deployment and validation
 
-Local Docker Compose first. Kubernetes Deployments and Services for applications, with readiness/liveness checks and resource requests. Kafka and PostgreSQL are stateful infrastructure; single-node local installations do not demonstrate production high availability. Consumer parallelism is limited by partition count. Jenkins and GitHub Actions will run build/test checks; deployment is a separate documented step.
+Local Docker Compose now has an optional full-stack application overlay and separately built Java/Nginx images; see [container deployment](container-deployment.md) for operational limits and the checkpoint for CI evidence. Kubernetes Deployments and Services for applications, with readiness/liveness checks and resource requests. Kafka and PostgreSQL are stateful infrastructure; single-node local installations do not demonstrate production high availability. Consumer parallelism is limited by partition count. Jenkins and GitHub Actions will run build/test checks; deployment is a separate documented step.
 
 Integration tests must cover concurrent debits, duplicate delivery, transactional rollback, outbox recovery, outcome redelivery and broker/database interruption. Load tests must record environment and workload, rather than invent performance figures.
 

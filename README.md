@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console foundation, login, navigation, API-backed dashboard, Transactions, Accounts & ledger, Event Monitor and Infrastructure implemented; remaining financial modules and production-like deployment remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack container configuration implemented, with validation status in the checkpoint. Kubernetes and production-like deployment remain pending.
 
 ## Purpose
 
@@ -38,6 +38,23 @@ See [architecture](docs/architecture/overview.md), [business rules](docs/busines
 Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/continuity/current-state.md). Inspect the live branch, recent commits and validation evidence before resuming work. Update the checkpoint after each meaningful implementation batch.
 
 ## Running the project
+
+### Full-stack Docker Compose (optional)
+
+Use Docker Engine and Compose v2 with --wait support. Create the local .env with generated passwords and RSA keys as described in the next section (run only the credential generation portion). Do not overwrite an existing environment or delete persistent volumes. From the repository root:
+
+```sh
+docker compose -f compose.yaml -f compose.apps.yaml up -d --build --wait --wait-timeout 240 console
+docker compose -f compose.yaml -f compose.apps.yaml ps -a
+```
+
+Open http://127.0.0.1:8080 and sign in as local-demo using your generated DEMO_OPERATOR_PASSWORD. The three application images are built independently; the Nginx console serves the Angular production bundle and proxies /payment-api/ and /ledger-api/ to the internal Java services. The Java services have no published host ports in this mode; existing database and broker loopback ports remain for local development. Compose starts both databases and Kafka, provisions topics, then waits for application readiness. Do not run the host JVMs concurrently against the same demo databases or Kafka consumer groups. ENGINEERING_LAB_ENABLED defaults to false; enable only on a fresh disposable environment. Stop the stack without deleting data:
+
+```sh
+docker compose -f compose.yaml -f compose.apps.yaml down
+```
+
+If a backend container is recreated with a new IP, restart the console to refresh Nginx DNS resolution. The console health check indicates static server availability, not backend health. See [container deployment](docs/architecture/container-deployment.md) for image versions, runtime security, verification and limitations. Browser acceptance is still a separate check.
 
 ### Local infrastructure and backend
 
@@ -267,4 +284,4 @@ Frontend CI installs pinned direct and transitive dependencies using the committ
 
 JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
 
-Backend CI builds and tests each service independently. End-to-End CI builds both runnable JARs and starts them on an isolated Compose stack; tests/e2e/payment_flow.py verifies settlement, rejection, duplicate and conflicting messages, DLT and database state. Do not run this scenario against a persistent or shared environment. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
+Backend CI builds and tests each service independently. End-to-End CI builds both runnable JARs and starts them on an isolated Compose stack; tests/e2e/payment_flow.py verifies settlement, rejection, duplicate and conflicting messages, DLT and database state. Do not run this scenario against a persistent or shared environment. Infrastructure CI checks the base Compose infrastructure and separately builds the three application images on a disposable runner, checks non-root runtime users and exercises static assets, SPA routes, same-origin health, JWT, idempotent payment, ledger and reconciliation over the Nginx HTTP entrypoint. CI-only volumes are removed on cleanup. See the checkpoint for the actual result; HTTP smoke is not browser execution. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
