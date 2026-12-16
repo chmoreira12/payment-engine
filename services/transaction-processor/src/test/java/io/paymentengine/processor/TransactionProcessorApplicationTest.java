@@ -1,6 +1,22 @@
 package io.paymentengine.processor;
 
 import org.junit.jupiter.api.Test;
+import io.paymentengine.processor.application.TransactionProcessingService;
+import io.paymentengine.processor.domain.PaymentInstruction;
+import io.paymentengine.processor.domain.ProcessingResult;
+import io.paymentengine.processor.domain.ConflictingPaymentException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.dao.DataAccessException;
+import java.math.BigDecimal;
+import java.util.UUID;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.IntFunction;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -58,6 +74,202 @@ class TransactionProcessorApplicationTest {
             assertThat(admin.describeCluster().nodes().get(15, TimeUnit.SECONDS))
                     .isNotEmpty();
         }
+    }
+
+    @Autowired
+    private TransactionProcessingService processor;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private record TestAccounts(UUID source, UUID destination, UUID clearing) {}
+
+    private TestAccounts seed(String initialBalance) {
+        UUID source = UUID.randomUUID();
+        UUID destination = UUID.randomUUID();
+        UUID clearing = UUID.randomUUID();
+        BigDecimal amount = new BigDecimal(initialBalance);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.update("""
+                    INSERT INTO accounts (id, name, kind, active, currency, balance)
+                    VALUES (?, 'Test source', 'CUSTOMER', true, 'BRL', ?),
+                           (?, 'Test destination', 'CUSTOMER', true, 'BRL', 0),
+                           (?, 'Test clearing', 'CLEARING', true, 'BRL', ?)
+                    """, source, amount, destination, clearing, amount.negate());
+            jdbc.update("""
+                    INSERT INTO ledger_journal
+                        (id, kind, debit_account_id, credit_account_id, amount, currency, created_at)
+                    VALUES (?, 'OPENING', ?, ?, ?, 'BRL', now())
+                    """, UUID.randomUUID(), clearing, source, amount);
+        });
+        return new TestAccounts(source, destination, clearing);
+    }
+
+    private PaymentInstruction instruction(TestAccounts accounts, String amount) {
+        return new PaymentInstruction(UUID.randomUUID(), accounts.source(), accounts.destination(),
+                new BigDecimal(amount), "BRL");
+    }
+
+    private BigDecimal balance(UUID accountId) {
+        return jdbc.queryForObject("SELECT balance FROM accounts WHERE id = ?", BigDecimal.class, accountId);
+    }
+
+    private long count(String sql, UUID id) {
+        return jdbc.queryForObject(sql, Long.class, id);
+    }
+
+    private List<ProcessingResult> concurrent(int size, IntFunction<PaymentInstruction> requests) throws Exception {
+        try (var executor = Executors.newFixedThreadPool(12)) {
+            List<Future<ProcessingResult>> futures = new ArrayList<>();
+            for (int i = 0; i < size; i++) {
+                PaymentInstruction payment = requests.apply(i);
+                futures.add(executor.submit(() -> processor.process(payment)));
+            }
+            List<ProcessingResult> results = new ArrayList<>();
+            for (var future : futures) {
+                results.add(future.get(40, TimeUnit.SECONDS));
+            }
+            return results;
+        }
+    }
+
+    @Test
+    void seededDemoOpeningBalancesAreBackedByBalancedJournal() {
+        UUID source = UUID.fromString("44d56a27-c613-448d-8b31-95e4545d5dd9");
+        UUID destination = UUID.fromString("ae6a2490-ef7f-4ec8-acaf-789322db9b6d");
+        assertThat(balance(source)).isEqualByComparingTo("1000.00");
+        assertThat(balance(destination)).isEqualByComparingTo("0.00");
+        assertThat(jdbc.queryForObject("""
+                SELECT sum(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END)
+                FROM ledger_entries WHERE journal_id = '00000000-0000-4000-8000-000000000002'
+                """, BigDecimal.class)).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void postsBalancedJournalAndPersistsOutcomeAtomically() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "500.00");
+        var result = processor.process(payment);
+
+        assertThat(result.status()).isEqualTo(ProcessingResult.Status.COMPLETED);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("500.00");
+        assertThat(balance(accounts.destination())).isEqualByComparingTo("500.00");
+        assertThat(count("SELECT count(*) FROM ledger_entries WHERE payment_id = ?", payment.paymentId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT sum(CASE WHEN direction = 'CREDIT' THEN amount ELSE -amount END)
+                FROM ledger_entries WHERE payment_id = ?
+                """, BigDecimal.class, payment.paymentId())).isEqualByComparingTo("0.00");
+        var event = jdbc.queryForMap("""
+                SELECT event_type, topic, event_key, payload->'payload'->>'journalId' AS journal_id,
+                       payload->>'schemaVersion' AS version, published_at
+                FROM outcome_outbox WHERE payment_id = ?
+                """, payment.paymentId());
+        assertThat(event).containsEntry("event_type", "PaymentCompleted")
+                .containsEntry("topic", "payments.outcomes.v1")
+                .containsEntry("event_key", payment.paymentId().toString())
+                .containsEntry("journal_id", result.journalId().toString())
+                .containsEntry("version", "1")
+                .containsEntry("published_at", null);
+        assertThatThrownBy(() -> jdbc.update("UPDATE ledger_journal SET amount = 1 WHERE id = ?", result.journalId()))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void repeatedPaymentHasOneFinancialEffectAndConflictsAreRejected() throws Exception {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "100.00");
+        var results = concurrent(12, i -> payment);
+        assertThat(results).allMatch(result -> result.status() == ProcessingResult.Status.COMPLETED);
+        assertThat(results.stream().map(ProcessingResult::journalId).distinct().toList()).hasSize(1);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("900.00");
+        assertThat(balance(accounts.destination())).isEqualByComparingTo("100.00");
+        assertThat(count("SELECT count(*) FROM ledger_journal WHERE payment_id = ?", payment.paymentId())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM outcome_outbox WHERE payment_id = ?", payment.paymentId())).isEqualTo(1);
+
+        var conflict = new PaymentInstruction(payment.paymentId(), accounts.source(), accounts.destination(),
+                new BigDecimal("101.00"), "BRL");
+        assertThatThrownBy(() -> processor.process(conflict)).isInstanceOf(ConflictingPaymentException.class);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("900.00");
+    }
+
+    @Test
+    void oneHundredConcurrentPaymentsCannotOverdrawAccount() throws Exception {
+        var accounts = seed("1000.00");
+        var results = concurrent(100, i -> instruction(accounts, "100.00"));
+        assertThat(results.stream().filter(r -> r.status() == ProcessingResult.Status.COMPLETED).count()).isEqualTo(10);
+        assertThat(results.stream().filter(r -> r.reason() == ProcessingResult.Reason.INSUFFICIENT_FUNDS).count()).isEqualTo(90);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("0.00");
+        assertThat(balance(accounts.destination())).isEqualByComparingTo("1000.00");
+        assertThat(count("SELECT count(*) FROM ledger_journal WHERE debit_account_id = ? AND kind = 'PAYMENT'", accounts.source())).isEqualTo(10);
+        assertThat(count("""
+                SELECT count(*) FROM outcome_outbox o JOIN processed_payments p USING (payment_id)
+                WHERE p.source_account_id = ?
+                """, accounts.source())).isEqualTo(100);
+        assertThat(count("""
+                SELECT count(*) FROM ledger_journal j JOIN processed_payments p USING (payment_id)
+                WHERE p.source_account_id = ? AND p.status = 'REJECTED'
+                """, accounts.source())).isZero();
+    }
+
+    @Test
+    void oppositeDirectionPaymentsUseConsistentLockOrder() throws Exception {
+        var accounts = seed("1000.00");
+        processor.process(instruction(accounts, "500.00"));
+        var results = concurrent(20, i -> i % 2 == 0
+                ? instruction(accounts, "10.00")
+                : new PaymentInstruction(UUID.randomUUID(), accounts.destination(), accounts.source(),
+                        new BigDecimal("10.00"), "BRL"));
+        assertThat(results).allMatch(r -> r.status() == ProcessingResult.Status.COMPLETED);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("500.00");
+        assertThat(balance(accounts.destination())).isEqualByComparingTo("500.00");
+    }
+
+    @Test
+    void rejectedPaymentIsDurableAndDoesNotCreateJournal() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "1001.00");
+        var result = processor.process(payment);
+        assertThat(result.reason()).isEqualTo(ProcessingResult.Reason.INSUFFICIENT_FUNDS);
+        assertThat(processor.process(payment)).isEqualTo(result);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("1000.00");
+        assertThat(count("SELECT count(*) FROM ledger_journal WHERE payment_id = ?", payment.paymentId())).isZero();
+        assertThat(count("SELECT count(*) FROM outcome_outbox WHERE payment_id = ?", payment.paymentId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT payload->'payload'->>'reasonCode' FROM outcome_outbox WHERE payment_id = ?
+                """, String.class, payment.paymentId())).isEqualTo("INSUFFICIENT_FUNDS");
+    }
+
+    @Test
+    void missingInactiveAndClearingAccountsAreRejected() {
+        var accounts = seed("1000.00");
+        var missing = new PaymentInstruction(UUID.randomUUID(), accounts.source(), UUID.randomUUID(),
+                BigDecimal.ONE, "BRL");
+        assertThat(processor.process(missing).reason()).isEqualTo(ProcessingResult.Reason.ACCOUNT_NOT_FOUND);
+        var clearing = new PaymentInstruction(UUID.randomUUID(), accounts.source(), accounts.clearing(),
+                BigDecimal.ONE, "BRL");
+        assertThat(processor.process(clearing).reason()).isEqualTo(ProcessingResult.Reason.ACCOUNT_NOT_ELIGIBLE);
+        jdbc.update("UPDATE accounts SET active = false WHERE id = ?", accounts.destination());
+        assertThat(processor.process(instruction(accounts, "1.00")).reason())
+                .isEqualTo(ProcessingResult.Reason.ACCOUNT_INACTIVE);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void rollbackRemovesFinancialEffectIdentityAndOutcomeAndAllowsRetry() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "100.00");
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            assertThat(processor.process(payment).status()).isEqualTo(ProcessingResult.Status.COMPLETED);
+            assertThat(balance(accounts.source())).isEqualByComparingTo("900.00");
+            status.setRollbackOnly();
+        });
+        assertThat(balance(accounts.source())).isEqualByComparingTo("1000.00");
+        assertThat(balance(accounts.destination())).isEqualByComparingTo("0.00");
+        assertThat(count("SELECT count(*) FROM processed_payments WHERE payment_id = ?", payment.paymentId())).isZero();
+        assertThat(count("SELECT count(*) FROM ledger_journal WHERE payment_id = ?", payment.paymentId())).isZero();
+        assertThat(count("SELECT count(*) FROM outcome_outbox WHERE payment_id = ?", payment.paymentId())).isZero();
+        assertThat(processor.process(payment).status()).isEqualTo(ProcessingResult.Status.COMPLETED);
+        assertThat(balance(accounts.source())).isEqualByComparingTo("900.00");
     }
 
     @LocalServerPort
