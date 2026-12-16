@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: dcf74f50c209c87dcf0351110be968b90e424fb5
+Latest implementation/test commit: a23b124d74875cd0acefb1d7459791f5a94ffeec
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,8 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Infrastructure CI #16 (49878193564, job 153706358170) succeeded; actual logs confirm Chromium login, protected routes, submission, terminal projection, debit/credit journal, balances, reconciliation and logout; smoke, protected metrics and connected tracing also passed. d7b258e adds opt-in hardened loopback gateway (no published DB/Kafka ports, lab disabled/blocked, security headers and per-peer throttling). a23b124 adds fresh hardened-stack smoke/browser and targeted security acceptance. New CI pending. No public exposure, TLS or hosting purchase. See [hardened deployment](../architecture/hardened-deployment.md).
 
 - Load CI #7 (49876006374) shared-image build and all five cases passed. Actual logs: 1000 settled per case, zero HTTP errors, 2000 entries, ten repeats, reconciled; constrained final no OOM/restarts. Baseline 113.274s; compact default/tuned 121.273/51.913s (P95 393.026/597.451ms; peak 1125.057/1158.102 MiB); balanced default/tuned 118.397/40.052s (P95 293.080/414.006ms; peak 1202.401/1127.756 MiB). Default unchanged; tuned opt-in verified. Kubernetes #15 passed. Infrastructure #15 smoke, protected metrics and tracing PASS logs verified; browser setup failed before execution because Playwright 1.51.0 does not support ubuntu26.04-x64. dcf74f5 pins application-images job to ubuntu-24.04. Browser validation pending; no public exposure or hosting.
 
@@ -234,8 +236,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Infrastructure CI after dcf74f5 for actual Chromium PASS; investigate any remaining failure. Load CI #7 and tuned workloads verified. Default scheduler remains unchanged.
-2. Continue release security review, responsive visual review, local operation and study guide, and deployment preparation. No public exposure or paid resources without owner approval. Jenkins local execution deferred; Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain future scope.
+1. Inspect Infrastructure CI after a23b124 for actual hardened browser and security PASS; fix failures before claiming gateway acceptance. Baseline Chromium #16 and Load #7 verified.
+2. Complete security/access policy review, responsive visual review, local operations and study guide, and final validation. TLS ingress, host sizing and public deployment require explicit owner approval; no paid resources. Jenkins local execution deferred; Sonar new-code enforcement pending. Authorized DLT replay, automated cross-service reconciliation and alerting remain future scope.
 
 ## Roadmap
 
@@ -256,7 +258,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] Committed npm lockfile and reproducible CI install (CI passed)
 - [x] API-backed dashboard (build and unit tests passed)
 - [x] Transactions (build and 13 frontend tests passed)
-- [ ] Live proxy/browser acceptance (runner compatibility fix dcf74f5; CI pending)
+- [x] Live proxy/browser acceptance (Infrastructure CI #16 verified)
 - [x] Accounts & ledger (build and unit tests passed)
 - [x] Event Monitor (build and unit tests passed)
 - [x] Infrastructure (implemented; component CI evidence above)
@@ -276,6 +278,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] Reproducible k6 load test (Load CI #1 verified)
 - [x] Low-resource profiles (default compact/balanced verified in Load CI #4)
 - [x] Optional relay tuning (all five shared-image cases verified in Load CI #7)
+- [ ] Hardened local gateway (implemented; CI pending)
 - [ ] Final validation and deployment docs
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.

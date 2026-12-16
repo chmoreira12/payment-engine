@@ -330,3 +330,8 @@ See [reproducible load testing](docs/architecture/load-testing.md) for the isola
 ## Experimental low-resource deployment
 
 See [resource profiles](docs/architecture/resource-profiles.md) for the compact and balanced runtime budgets and reproducible load comparison. No VPS sizing guarantee is made until measured on the actual host.
+
+
+## Hardened local demonstration
+
+See [hardened deployment](docs/architecture/hardened-deployment.md) for the optional loopback-only gateway, private infrastructure ports and deployment prerequisites. Do not expose the demo directly to the Internet.

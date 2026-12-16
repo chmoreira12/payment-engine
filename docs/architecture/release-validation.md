@@ -24,3 +24,6 @@ Keep a release decision record with evidence and outstanding limitations. Do not
 ## Browser acceptance implementation
 
 Infrastructure CI runs pinned Python Playwright 1.51.0 with Chromium after the existing disposable smoke, metrics and trace checks. It starts at a protected deep link, logs in through the UI, verifies the dashboard reconciliation, submits BRL 7.00 through Angular, verifies the actual HTTP 202, terminal projection, history and both account statements (following smoke.py's BRL 5.00 transfer, expected balances 988.00 and 12.00), then signs out and checks the guarded route. Uncaught page errors fail the test. Desktop viewport only; responsive visual review and public access policy still pending. No credentials or browser traces are persisted. This is implemented, not yet verified.
+
+
+Infrastructure CI #16 (49878193564, job 153706358170) passed actual Chromium login, protected routes, submission, terminal projection, debit/credit statements, balances, reconciliation and logout. The hardened gateway overlay and additional browser/security acceptance are implemented; new CI pending. TLS ingress, access policy and actual host remain undecided.
