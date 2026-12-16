@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** service foundations and local infrastructure configuration added. Payment processing and the operational guarantees described below remain targets, not verified features.
+**Status:** service foundations, local infrastructure and payment intake implemented. See the development checkpoint for CI evidence; settlement and Kafka relay remain pending.
 
 ## Purpose
 
@@ -95,7 +95,7 @@ curl http://localhost:8082/actuator/health
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 ```
 
-Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway is configured; domain migrations, entities and payment endpoints are not implemented yet. No payment events are sent or consumed yet.
+Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API is implemented, but the outbox relay and transaction processor business logic are not yet implemented. No payment events are sent or consumed yet. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
 
 Stop the local infrastructure without deleting data:
 
@@ -104,6 +104,21 @@ docker compose down
 ```
 
 To deliberately reset only this demo's data, use docker compose down -v (destructive: removes the project database and Kafka volumes). Changing initialization passwords does not change existing PostgreSQL users in persisted volumes.
+
+## Payment API (local demo)
+
+The unauthenticated API is for local fictional data only. All callers use a fixed local-demo scope until authentication and authorization are implemented. Do not expose it publicly.
+
+```sh
+curl -i -X POST http://localhost:8081/api/v1/payments \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: example-payment-001' \
+  -d '{"sourceAccountId":"44d56a27-c613-448d-8b31-95e4545d5dd9","destinationAccountId":"ae6a2490-ef7f-4ec8-acaf-789322db9b6d","amount":"500.00","currency":"BRL"}'
+```
+
+Expected HTTP 202 Accepted with a Location header and a PENDING payment. Query the returned location with GET. Repeat the same key and canonical payload to retrieve the same payment; a different payload for the same key returns 409. The amount must be a positive decimal string (up to 17 integer digits, up to two decimal places, no exponent or redundant leading zeros); keys must match the ASCII pattern [A-Za-z0-9._:-] with length 1–128.
+
+Payment intent and PaymentRequested outbox rows commit in one database transaction. They remain pending until the relay and processor are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
 
 ## Continuous integration
 
