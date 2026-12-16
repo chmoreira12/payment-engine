@@ -5,11 +5,25 @@ on:
     branches: [main]
     paths:
       - 'compose.yaml'
+      - 'compose.apps.yaml'
+      - 'services/**/Dockerfile'
+      - 'services/**/.dockerignore'
+      - 'frontend/Dockerfile'
+      - 'frontend/.dockerignore'
+      - 'frontend/nginx.conf'
+      - 'tests/containers/**'
       - '.github/workflows/infrastructure-ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'compose.yaml'
+      - 'compose.apps.yaml'
+      - 'services/**/Dockerfile'
+      - 'services/**/.dockerignore'
+      - 'frontend/Dockerfile'
+      - 'frontend/.dockerignore'
+      - 'frontend/nginx.conf'
+      - 'tests/containers/**'
       - '.github/workflows/infrastructure-ci.yml'
   workflow_dispatch:
 
@@ -57,3 +71,51 @@ jobs:
       - name: Stop infrastructure
         if: always()
         run: docker compose down -v
+
+  application-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate disposable passwords
+        run: |
+          p=$(openssl rand -hex 24)
+          l=$(openssl rand -hex 24)
+          echo "::add-mask::$p"
+          echo "::add-mask::$l"
+          echo "PAYMENTS_DB_PASSWORD=$p" >> "$GITHUB_ENV"
+          echo "LEDGER_DB_PASSWORD=$l" >> "$GITHUB_ENV"
+          keyfile=$(mktemp)
+          trap 'rm -f "$keyfile"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$keyfile" 2>/dev/null
+          private=$(openssl pkcs8 -topk8 -nocrypt -in "$keyfile" -outform DER | base64 -w0)
+          public=$(openssl pkey -in "$keyfile" -pubout -outform DER | base64 -w0)
+          operator=$(openssl rand -hex 24)
+          payment=$(openssl rand -hex 24)
+          for value in "$private" "$operator" "$payment"; do echo "::add-mask::$value"; done
+          echo "JWT_PRIVATE_KEY=$private" >> "$GITHUB_ENV"
+          echo "JWT_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+          echo "DEMO_OPERATOR_PASSWORD=$operator" >> "$GITHUB_ENV"
+          echo "DEMO_PAYMENT_PASSWORD=$payment" >> "$GITHUB_ENV"
+      - name: Validate application configuration
+        run: docker compose -f compose.yaml -f compose.apps.yaml config --quiet
+      - name: Build application images
+        run: docker compose -f compose.yaml -f compose.apps.yaml build
+      - name: Start complete disposable stack
+        id: stack
+        run: docker compose -f compose.yaml -f compose.apps.yaml up -d --wait --wait-timeout 240 console
+      - name: Verify non-root runtime users
+        run: |
+          for service in payment-service transaction-processor console; do
+            test "$(docker compose -f compose.yaml -f compose.apps.yaml exec -T "$service" id -u)" != 0
+          done
+      - name: Verify containerized application flow
+        run: python3 tests/containers/smoke.py
+      - name: Diagnostics
+        if: failure() && steps.stack.outcome != 'skipped'
+        run: |
+          docker compose -f compose.yaml -f compose.apps.yaml ps -a
+          docker compose -f compose.yaml -f compose.apps.yaml logs --no-color --tail 80
+      - name: Remove disposable stack
+        if: always() && steps.stack.outcome != 'skipped'
+        run: docker compose -f compose.yaml -f compose.apps.yaml down -v
