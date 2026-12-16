@@ -12,6 +12,8 @@ Small but technically substantial financial payment engine for the owner's Java 
 
 ## Completed
 
+- Infrastructure CI #18 (49934329384, job 153905760765) passed all stages; actual logs confirm all three cache exports, original/hardened Chromium financial flow and protected metrics, connected traces, hardened headers, no infrastructure host ports, role isolation, lab/actuator blocks and login throttling. Kubernetes #16 and Load #7 verified separately. a71464f adds local operations guide and 16-stage study roadmap with real commit SHAs; dcec6af aligns README, architecture, security and release evidence. Local implementation milestone verified by CI; owner workstation, Jenkins, responsive visual review, dependency/image security review and public deployment remain open. No paid resources.
+
 - Infrastructure CI #17 (49880533540, job 153714601401) failed at application image build: Maven Central reported Spring Boot parent 4.0.10 absent despite three attempts; no hardened workload ran. Smoke job 153714601864 and Kubernetes #16 (49880533010) passed; the latter built the same applications. b3aad2f adds serial Buildx builds with independent GitHub Actions layer caches (including Maven dependency layers) and --no-build startup. First cache population still requires upstream access; no dependency versions or integrity settings changed. Cache export failure does not waive image build or runtime tests. Revalidation pending.
 
 - Infrastructure CI #16 (49878193564, job 153706358170) succeeded; actual logs confirm Chromium login, protected routes, submission, terminal projection, debit/credit journal, balances, reconciliation and logout; smoke, protected metrics and connected tracing also passed. d7b258e adds opt-in hardened loopback gateway (no published DB/Kafka ports, lab disabled/blocked, security headers and per-peer throttling). a23b124 adds fresh hardened-stack smoke/browser and targeted security acceptance. New CI pending. No public exposure, TLS or hosting purchase. See [hardened deployment](../architecture/hardened-deployment.md).
@@ -238,8 +240,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Infrastructure CI after b3aad2f for image build/cache and actual hardened browser and security PASS; fix failures before claiming gateway acceptance. Baseline Chromium #16 and Load #7 verified.
-2. Complete security/access policy review, responsive visual review, local operations and study guide, and final validation. TLS ingress, host sizing and public deployment require explicit owner approval; no paid resources. Jenkins local execution deferred; Sonar new-code enforcement pending. Authorized DLT replay, automated cross-service reconciliation and alerting remain future scope.
+1. Owner can now run the [local operations guide](../guides/local-operations.md) and study by [chronological commit roadmap](../guides/study-roadmap.md). Actual workstation and Jenkins execution are owner-deferred.
+2. Before public release: review responsive layout, dependencies/images, backups and ingress access policy; agree hosting budget and host choice with owner; validate actual host, TLS and firewall. Prefer invitation-only demo, no public operator credentials. Do not purchase or provision paid resources without authorization. Default scheduler remains unchanged, tuned is optional. Sonar new-code enforcement, authorized DLT replay, automated cross-service reconciliation and alerting remain explicitly outstanding.
 
 ## Roadmap
 
@@ -280,8 +282,9 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] Reproducible k6 load test (Load CI #1 verified)
 - [x] Low-resource profiles (default compact/balanced verified in Load CI #4)
 - [x] Optional relay tuning (all five shared-image cases verified in Load CI #7)
-- [ ] Hardened local gateway (implemented; CI pending)
-- [ ] Final validation and deployment docs
+- [x] Hardened local gateway (Infrastructure CI #18 verified)
+- [x] Local CI acceptance and local operations/study guides
+- [ ] Owner workstation acceptance, responsive/security review and public deployment
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.
 
