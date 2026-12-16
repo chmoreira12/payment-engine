@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 38136108036e5d7eaf4a17dded9b9ebd4862b0b1
+Latest implementation/test commit: 33eb156ff8ca3ca382ab51e2135055d6ee98c367
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,9 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Load CI #4 (49868698031) passed all three default profiles. Compact job 153672779533: 1123.476 MiB sampled simultaneous peak, 43.29 HTTP acceptances/s, P95 512.73ms, 132.95s observed completion. Balanced job 153672779255: 1194.748 MiB, 61.84/s, P95 394.68ms, 124.68s. Baseline job 153672778602: 281.64/s, P95 83.98ms, 109.07s. All 1000 settled, 2000 entries, ten repeats, no HTTP errors, reconciled; constrained containers passed limits and final no OOM/restarts. No host-wide guarantee.
+- 46f4cc7 — bounded configurable relay attempts (1–100), default unchanged, optional tuned overlay 25 attempts/250ms and scheduler unit tests. 33eb156 — five-case load comparison (default baseline/compact/balanced, tuned compact/balanced). Validation pending; no claimed improvement.
 
 - Load CI #3 (49823403093) baseline and balanced succeeded. Balanced job 153511723735: sampled simultaneous peak 1190.983 MiB, no final OOM/restarts, 1000 completed, 2000 entries, 10 repeats and reconciliation true; 72.20 HTTP acceptances/s, P95 386.54ms, observed completion 121.31s. Compact job 153511724362 failed before k6 when Kafka exited 1; broker logs were not retained, root cause unknown. 3813610 adjusts compact Kafka limit 448→576 MiB, heap 192→256 MiB, internal topic defaults to five partitions, PostgreSQL limits 192→128 MiB each (same 1664 MiB total). Adds pre-cleanup Kafka logs and exit/OOM state. Compact revalidation pending; no hosting purchase.
 
@@ -225,9 +228,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Load CI following 3813610; verify compact financial acceptance, enforced limits and sampled peaks, or investigate preserved Kafka logs and OOM/exit state. Baseline and balanced already passed #3. Compare results before selecting deployment budget. Host-wide RAM and CPU constraints are not simulated. No local Docker execution.
-2. Consider a separate measured outbox scheduling experiment (baseline 10 attempts/tick, 1000ms delay) if useful; preserve durable transactions and correctness. No paid resources without owner approval.
-3. Complete final validation, study/deployment documentation and public deployment hardening. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
+1. Inspect Backend/E2E/Kubernetes and latest Load CI five-case matrix; compare default/tuned completion, HTTP latency, sampled memory and correctness. Fix failures before recommending tuned deployment; default remains unchanged.
+2. Complete final validation, study/deployment documentation and public deployment hardening. Compact default passed constrained test; validate actual host before committing to VPS size. No paid resources without owner approval. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
 
 ## Roadmap
 
@@ -266,7 +268,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] Prometheus and Grafana (Infrastructure CI #10 verified)
 - [x] OpenTelemetry distributed tracing (Infrastructure CI #13 verified)
 - [x] Reproducible k6 load test (Load CI #1 verified)
-- [ ] Low-resource profiles (implemented; matrix pending)
+- [x] Low-resource profiles (default compact/balanced verified in Load CI #4)
+- [ ] Optional relay tuning (implemented; comparison pending)
 - [ ] Final validation and deployment docs
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.

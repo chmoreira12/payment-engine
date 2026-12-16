@@ -35,4 +35,23 @@ Load CI #3 (49823403093) passed baseline and balanced; compact failed at Kafka s
 
 The adjusted compact profile moves 64 MiB from each PostgreSQL container to Kafka (448 to 576 MiB), increases Kafka heap from 192 to 256 MiB and reduces internal offsets and transaction topic partition defaults to five for a fresh disposable broker. Business topics remain unchanged. Do not apply internal-topic defaults as an in-place repartitioning procedure. Runtime sum remains 1664 MiB; the smaller database budgets require validation. The runner now captures targeted Kafka logs and exit/OOM state before cleanup, without dumping container environment variables. These are hypotheses and diagnostic improvements, not proof of the original root cause.
 
-Status: balanced verified; adjusted compact acceptance pending.
+## Revised compact acceptance
+
+Load CI #4 (49868698031) passed all three profiles. Each completed 1000 payments, 2000 entries, ten repeated requests and reconciliation with zero HTTP errors. Both constrained profiles passed enforced limits and final health/OOM/restart checks.
+
+| Metric | Baseline | Compact | Balanced |
+| --- | ---: | ---: | ---: |
+| HTTP acceptances/s | 281.64 | 43.29 | 61.84 |
+| HTTP P95 ms | 83.98 | 512.73 | 394.68 |
+| Observed completion wall s | 109.07 | 132.95 | 124.68 |
+| Sampled simultaneous peak MiB | Not measured | 1123.476 | 1194.748 |
+
+Compact job 153672779533; balanced job 153672779255; baseline job 153672778602. Compact is a viable candidate for actual 2 GiB host validation, not proof of host-wide capacity. The 384 MiB theoretical margin at configured limits excludes transient init, OS, Docker and optional tools. No hosting purchased.
+
+## Separate relay scheduling experiment
+
+The default remains 10 attempts per tick and 1000 ms fixed delay. The optional compose.outbox-tuned.yaml overlay uses 25 attempts and 250 ms. Every attempt still uses its own transaction and existing acknowledgement/retry semantics. The new bound accepts 1–100 attempts. Unit tests cover the bound, empty queue and unexpected exception. Load CI compares default and tuned on compact and balanced with identical financial criteria; no claimed improvement until measurements are available.
+
+To reproduce, set LOAD_OUTBOX_MODE=tuned in addition to the existing resource profile variables. Reports identify both configurations.
+
+Status: compact and balanced default profiles verified; tuned comparison pending.
