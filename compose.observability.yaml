@@ -1,0 +1,49 @@
+# Optional local metrics overlay; combine with compose.yaml and compose.apps.yaml.
+services:
+  payment-service:
+    environment:
+      METRICS_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      METRICS_SCRAPE_PASSWORD: ${METRICS_SCRAPE_PASSWORD:?Set the dedicated metrics password}
+  transaction-processor:
+    environment:
+      METRICS_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      METRICS_SCRAPE_PASSWORD: ${METRICS_SCRAPE_PASSWORD:?Set the dedicated metrics password}
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+      - --storage.tsdb.retention.size=256MB
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/observability/.secrets/metrics-password:/run/secrets/metrics-password:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      payment-service:
+        condition: service_healthy
+      transaction-processor:
+        condition: service_healthy
+  grafana:
+    image: grafana/grafana:13.4.0-ubuntu
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set a dedicated Grafana admin password}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infrastructure/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+volumes:
+  prometheus-data:
+  grafana-data:

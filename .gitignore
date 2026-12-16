@@ -28,3 +28,6 @@ Thumbs.db
 # Local SonarQube reports
 sonar-ci-results/
 .scannerwork/
+
+# Local metrics scrape credentials
+infrastructure/observability/.secrets/
