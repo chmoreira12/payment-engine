@@ -1,6 +1,6 @@
 # Local SonarQube and quality policy
 
-Status: implemented; check the development checkpoint for actual SonarQube CI and Jenkins evidence.
+Status: initial SonarQube CI #1 (49812226101) verified both real analyses and baseline gates. Payment coverage 69.1% (1101 ncloc), processor 67.1% (971 ncloc); both 0.0% duplication and zero security hotspots. Both gates OK with no applicable conditions on the first analysis; new-code enforcement not verified. Jenkins execution deferred to owner's local test.
 
 ## Scope
 

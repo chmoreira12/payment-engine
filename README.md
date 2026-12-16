@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline and SonarQube Community Build integration implemented, with execution status in the checkpoint. Production-like deployment remains pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline implemented, SonarQube initial analyses verified, and optional Prometheus/Grafana metrics implemented, with execution status in the checkpoint. Production-like deployment remains pending.
 
 ## Purpose
 
@@ -43,7 +43,11 @@ An independent Jenkins Declarative Pipeline is defined in [Jenkinsfile](Jenkinsf
 
 ## Local SonarQube and quality gates
 
-The independent [SonarQube stack](infrastructure/sonarqube/compose.yaml) uses Community Build 26.12.0.136340 and a dedicated PostgreSQL 17.6 database, available only on http://127.0.0.1:9000. It is not part of the paid hosting plan. The two backend projects use separate analysis keys and project-scoped tokens; Maven imports real JaCoCo and Surefire reports, and the scanner waits for the server's quality gate. SonarQube CI creates a separate disposable instance on a runner and archives actual measures and gate results. See [local SonarQube setup and quality policy](docs/architecture/sonarqube-local.md). No analysis or coverage percentage is claimed until verified.
+The independent [SonarQube stack](infrastructure/sonarqube/compose.yaml) uses Community Build 26.12.0.136340 and a dedicated PostgreSQL 17.6 database, available only on http://127.0.0.1:9000. It is not part of the paid hosting plan. The two backend projects use separate analysis keys and project-scoped tokens; Maven imports real JaCoCo and Surefire reports, and the scanner waits for the server's quality gate. SonarQube CI creates a separate disposable instance on a runner and archives actual measures and gate results. See [local SonarQube setup and quality policy](docs/architecture/sonarqube-local.md). SonarQube CI #1 verified baseline analysis: payment service coverage 69.1%, processor 67.1%, both zero duplication and hotspots and initial gates OK (no new-code conditions). Actual Jenkins execution deferred to owner's local test.
+
+## Local observability (optional)
+
+The [observability overlay](compose.observability.yaml) adds Prometheus and a provisioned Grafana dashboard to the full Docker Compose stack. Scrape endpoints use dedicated credentials and are not proxied through the console. Grafana is at http://127.0.0.1:3000 and Prometheus at http://127.0.0.1:9090, loopback only. See [metrics setup and interpretation](docs/architecture/observability.md) before enabling the overlay. It is not required to run the application or a low-resource deployment. Actual CI validation is tracked in the checkpoint; distributed tracing is a separate milestone.
 
 ## Running the project
 
