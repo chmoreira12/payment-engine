@@ -4,11 +4,11 @@ This is an evidence checklist, not a production certification. No hosting, domai
 
 ## Current evidence (2026-12-16)
 
-- Backend #35, E2E #31, Kubernetes #13 passed on scheduler configuration changes.
+- Backend #36, E2E #32, Kubernetes #14, Infrastructure #14 passed after signed apt retry changes.
 - Infrastructure #13 passed actual protected metrics, connected tracing and Grafana queries.
-- Load #4 passed baseline, compact and balanced resource profiles. Load #5 passed four cases; balanced tuned failed in Ubuntu package acquisition before workload. Dockerfile retry fix and new matrix run pending.
+- Load #4 passed all default profiles. Load #5 and #6 together verified both tuned profiles; #6 compact/default failed before workload due to Maven Central HTTP 429. Shared-image matrix rerun pending.
 - SonarQube #1 established initial coverage/duplication baseline; new-code gate enforcement remains unverified.
-- Frontend component tests and container static asset/API smoke are verified; real-browser acceptance still outstanding. Jenkins runtime verification remains deferred to owner.
+- Frontend component tests and container static asset/API smoke are verified; real-browser acceptance implemented in tests/containers/browser.py; Infrastructure CI validation pending. Jenkins runtime verification remains deferred to owner.
 
 ## Before public deployment
 
@@ -20,3 +20,7 @@ This is an evidence checklist, not a production certification. No hosting, domai
 6. Run owner-deferred Jenkins locally and record result; review Sonar new-code quality policy and remaining coverage. Authorized operational replay, automated cross-service reconciliation and alerting remain future scope unless explicitly included.
 
 Keep a release decision record with evidence and outstanding limitations. Do not claim production readiness or real payment network integration.
+
+## Browser acceptance implementation
+
+Infrastructure CI runs pinned Python Playwright 1.51.0 with Chromium after the existing disposable smoke, metrics and trace checks. It starts at a protected deep link, logs in through the UI, verifies the dashboard reconciliation, submits BRL 7.00 through Angular, verifies the actual HTTP 202, terminal projection, history and both account statements (following smoke.py's BRL 5.00 transfer, expected balances 988.00 and 12.00), then signs out and checks the guarded route. Uncaught page errors fail the test. Desktop viewport only; responsive visual review and public access policy still pending. No credentials or browser traces are persisted. This is implemented, not yet verified.

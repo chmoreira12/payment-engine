@@ -70,3 +70,18 @@ Backend #35, E2E #31 and Kubernetes #13 passed. Four of five load cases passed. 
 | Sampled simultaneous peak MiB | 1184.802 | 1123.146 |
 
 Jobs 153681907917 and 153681908770 both verified 1000 settled, 2000 entries, ten repeats, zero HTTP errors, reconciled balances and final no OOM/restarts. Observed completion wall time decreased 57.1%, with a slower HTTP intake. Separate runners and single observations limit causal inference; default remains unchanged. Await the full five-case rerun before declaring tuning accepted.
+
+## Second tuning comparison (Load CI #6)
+
+Load #6 (49873779069) passed baseline/default, balanced/default, compact/tuned and balanced/tuned. Compact/default job 153690726853 failed before workload: Maven Central HTTP 429 for Spring Boot parent 4.0.10, exhausting existing retry attempts. Backend #36, E2E #32, Infrastructure #14 and Kubernetes #14 passed.
+
+| Metric | Compact tuned | Balanced default | Balanced tuned |
+| --- | ---: | ---: | ---: |
+| Observed completion wall s | 57.212 | 117.715 | 30.769 |
+| HTTP acceptances/s | 42.685 | 81.318 | 84.854 |
+| HTTP P95 ms | 588.399 | 303.843 | 298.813 |
+| Sampled simultaneous peak MiB | 1189.355 | 1199.583 | 1103.898 |
+
+Jobs 153690726873, 153690727171 and 153690726994 respectively. All passed financial and runtime acceptance. Compact tuned repeated its improvement versus the #5 default, balanced tuned reduced observed wall time 73.9% versus #6 default; independent runner samples, not production guarantees. Default scheduling remains unchanged.
+
+Load CI now builds all three application images once (serial Compose build), saves them as a compressed short-retention artifact, and each matrix job imports the same images and runs with --no-build. This reduces redundant dependency acquisition and improves comparability; it cannot eliminate upstream outages. Local runner still builds by default; LOAD_PREBUILT_IMAGES=true is optional and requires the three local image tags. Full new matrix acceptance pending.

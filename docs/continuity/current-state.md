@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: d0f20f37ef2ddf11ca5b18ad752ee39626db2912
+Latest implementation/test commit: 09d014ef2230e024e1cb80aed76e25963277f3e1
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,8 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Load CI #6 (49873779069) passed four cases including both tuned profiles; compact/default job 153690726853 failed before k6 on Maven Central HTTP 429 (Spring Boot 4.0.10 parent, retries exhausted). Compact tuned job 153690726873: completion 57.212s, P95 588.399ms, peak 1189.355 MiB. Balanced default/tuned jobs 153690727171/153690726994: completion 117.715→30.769s, P95 303.843→298.813ms, peak 1199.583→1103.898 MiB. All successful cases completed 1000, no errors or duplicate financial effects, reconciled; constrained checks passed. Backend #36, E2E #32, Infrastructure #14, Kubernetes #14 passed. 4728c59 builds images once and shares artifact with five matrix jobs; 09d014e adds actual Chromium acceptance after smoke/trace/metrics with login, guarded routes, payment, statement and logout. Both new CI changes pending validation. No hosting purchase.
 
 - Load CI #5 (49871299209) passed four cases; balanced tuned job 153681908540 failed before k6 in apt-get Ubuntu security index size mismatch during mirror sync. Compact default/tuned jobs 153681907917/153681908770 both settled 1000 with zero errors/duplicates and reconciliation: completion 132.089→56.713s, HTTP acceptance 55.50→38.61/s, P95 489.23→617.47ms, sampled memory 1184.802→1123.146 MiB. Backend #35/E2E #31/Kubernetes #13 passed. 5aeef03 adds bounded signed apt retries to both Dockerfiles; d0f20f3 triggers Load CI on Dockerfile edits. Full rerun pending. See release-validation.md for final checklist.
 
@@ -230,8 +232,8 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect CI after Dockerfile retry fix 5aeef03 and Load workflow d0f20f3. Verify all five cases including balanced tuned and image build; compare default/tuned measurements. Default remains unchanged.
-2. Follow [release validation checklist](../architecture/release-validation.md), implement real-browser acceptance and public deployment hardening, then complete study/deployment documentation. Compact default passed constrained test; validate actual host before committing to VPS size. No paid resources without owner approval. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
+1. Inspect Load CI after 4728c59, verify shared image build and all five cases; inspect Infrastructure CI after 09d014e for actual Chromium PASS. Fix failures, do not claim acceptance prematurely. Default scheduler remains unchanged.
+2. Continue release security review, responsive visual review, local operation and study guide, and deployment preparation. No public exposure or paid resources without owner approval. Jenkins local execution deferred; Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain future scope.
 
 ## Roadmap
 
@@ -252,7 +254,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] Committed npm lockfile and reproducible CI install (CI passed)
 - [x] API-backed dashboard (build and unit tests passed)
 - [x] Transactions (build and 13 frontend tests passed)
-- [ ] Live proxy/browser acceptance
+- [ ] Live proxy/browser acceptance (implemented in 09d014e; CI pending)
 - [x] Accounts & ledger (build and unit tests passed)
 - [x] Event Monitor (build and unit tests passed)
 - [x] Infrastructure (implemented; component CI evidence above)
@@ -271,7 +273,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [x] OpenTelemetry distributed tracing (Infrastructure CI #13 verified)
 - [x] Reproducible k6 load test (Load CI #1 verified)
 - [x] Low-resource profiles (default compact/balanced verified in Load CI #4)
-- [ ] Optional relay tuning (implemented; comparison pending)
+- [ ] Optional relay tuning (both tuned workloads verified; complete shared-image matrix pending)
 - [ ] Final validation and deployment docs
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.
