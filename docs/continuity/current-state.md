@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: a23b124d74875cd0acefb1d7459791f5a94ffeec
+Latest implementation/test commit: b3aad2f5ed81a8c690dbb99c7ad622162601a69d
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,8 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Infrastructure CI #17 (49880533540, job 153714601401) failed at application image build: Maven Central reported Spring Boot parent 4.0.10 absent despite three attempts; no hardened workload ran. Smoke job 153714601864 and Kubernetes #16 (49880533010) passed; the latter built the same applications. b3aad2f adds serial Buildx builds with independent GitHub Actions layer caches (including Maven dependency layers) and --no-build startup. First cache population still requires upstream access; no dependency versions or integrity settings changed. Cache export failure does not waive image build or runtime tests. Revalidation pending.
 
 - Infrastructure CI #16 (49878193564, job 153706358170) succeeded; actual logs confirm Chromium login, protected routes, submission, terminal projection, debit/credit journal, balances, reconciliation and logout; smoke, protected metrics and connected tracing also passed. d7b258e adds opt-in hardened loopback gateway (no published DB/Kafka ports, lab disabled/blocked, security headers and per-peer throttling). a23b124 adds fresh hardened-stack smoke/browser and targeted security acceptance. New CI pending. No public exposure, TLS or hosting purchase. See [hardened deployment](../architecture/hardened-deployment.md).
 
@@ -236,7 +238,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Infrastructure CI after a23b124 for actual hardened browser and security PASS; fix failures before claiming gateway acceptance. Baseline Chromium #16 and Load #7 verified.
+1. Inspect Infrastructure CI after b3aad2f for image build/cache and actual hardened browser and security PASS; fix failures before claiming gateway acceptance. Baseline Chromium #16 and Load #7 verified.
 2. Complete security/access policy review, responsive visual review, local operations and study guide, and final validation. TLS ingress, host sizing and public deployment require explicit owner approval; no paid resources. Jenkins local execution deferred; Sonar new-code enforcement pending. Authorized DLT replay, automated cross-service reconciliation and alerting remain future scope.
 
 ## Roadmap

@@ -26,3 +26,6 @@ Infrastructure CI first verifies the original disposable stack, then removes tha
 ## Before publishing
 
 A trusted TLS ingress, firewall, host resource validation, backup/restore procedure, dependency/security review and access policy still need explicit decisions. A private invitation-only demo is preferable to distributing shared operator credentials. Do not expose arbitrary payment or fault controls to anonymous users. TLS/HSTS, proxy-aware throttling, request limits by identity and stronger identity lifecycle are not supplied by this overlay. No paid resources without owner approval.
+
+
+Infrastructure CI #17 failed before startup because Maven Central could not resolve the pinned Spring Boot parent; Kubernetes #16 built and tested successfully. The infrastructure workflow now builds images serially with separate persistent BuildKit layer cache scopes and starts with --no-build. A cold cache still depends on external repositories. No security acceptance evidence from #17; rerun pending.
