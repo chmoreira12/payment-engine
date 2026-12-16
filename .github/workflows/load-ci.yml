@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'tests/load/**'
+      - 'compose.resources-*.yaml'
       - '.github/workflows/load-ci.yml'
   workflow_dispatch:
 
@@ -13,6 +14,10 @@ permissions:
 
 jobs:
   payments:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [baseline, compact, balanced]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -37,13 +42,14 @@ jobs:
       - name: Run fixed workload and verify financial effects
         env:
           LOAD_DISPOSABLE_CONFIRM: "true"
+          LOAD_RESOURCE_PROFILE: ${{ matrix.profile }}
           LOAD_REPORT_DIR: ${{ runner.temp }}/payment-load-results
         run: python3 tests/load/run.py
       - name: Upload measured results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: payment-load-results
+          name: payment-load-results-${{ matrix.profile }}
           path: ${{ runner.temp }}/payment-load-results/
           if-no-files-found: warn
           retention-days: 14
