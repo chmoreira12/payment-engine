@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 90762e6cedf11a61cdd6b3d1b5bf9e6bc866b4ae
+Latest implementation/test commit: 7b035db92e26d6ee699070075637d5985e7feffe
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -21,6 +21,8 @@ Small but technically substantial financial payment engine for the owner's Java 
 - 56fc39bf17ef1d41139d5ccecbd1314c01e824bc — processor outcome relay, separate scheduler and row locks, same bounded ack/defer policy as request relay.
 - 485ac38e9ae0a3bdfe89c0b253f38d973aed0afc — Payment Service V4 projection migration, validated outcome decoder/listener, row-locked terminal state transition, journalId/reasonCode API fields, error handler.
 - 90762e6cedf11a61cdd6b3d1b5bf9e6bc866b4ae — tests/e2e/payment_flow.py and .github/workflows/e2e-ci.yml: build and launch both JARs on fresh Compose, validate REST/Kafka/PostgreSQL payment outcomes, duplicates and DLT.
+
+- 7b035db92e26d6ee699070075637d5985e7feffe — E2E CI bounded retry of Maven builds after HTTP 429; guard Compose diagnostics and teardown when infrastructure has not started.
 
 ## Decisions and operational limits
 
@@ -42,6 +44,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Outcome relay: Backend CI #16, run 49688459637: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49688459637)
 - Outcome projection: Backend CI #17, run 49688521685: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49688521685)
 - Latest full-flow and backend CI: End-to-End CI #1, run 49688600087: completed, conclusion failure (https://github.com/chmoreira12/payment-engine/actions/runs/49688600087)
+- End-to-End CI #1 failed before service startup: Maven Central HTTP 429 resolving Spring Boot parent POM. Diagnostics and teardown also failed because required disposable passwords had not been generated. No end-to-end assertions executed. Corrective workflow commit above; latest rerun: Not yet returned; inspect Actions by commit..
 - Maven/Docker not run directly in chat; inspect CI before asserting E2E, DLT or new implementation success. Full real outage and load tests pending.
 
 ## Running
@@ -50,7 +53,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Inspect latest backend and E2E runs for 90762e6cedf11a61cdd6b3d1b5bf9e6bc866b4ae; if failed fetch specific job logs and fix actual errors in scoped commits. Confirm DLT, balance and duplicate assertions before marking E2E verified. Recheck infrastructure CI if relevant.
+1. Inspect latest E2E run for 7b035db92e26d6ee699070075637d5985e7feffe; if failed fetch specific job logs and fix actual errors in scoped commits. Confirm DLT, balance and duplicate assertions before marking E2E verified. Recheck infrastructure CI if relevant.
 2. Harden reliability: real broker unavailability/restart and consumer rollback/redelivery acceptance, DLT inspection and controlled replay/reconciliation workflow (preserve IDs), backlog metrics and reconciliation of materialized balances and stuck intents. Consider dedicated contract/decoder tests and bounded replay authorization. No arbitrary public infrastructure controls.
 3. Add read APIs for account balances/ledger/transaction pagination and operational metrics, then security and Angular operations console + bounded Engineering Lab.
 4. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
