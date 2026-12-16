@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 93328ca07edcd4eb1c39ea9ca4be9b7f20d95712
+Latest implementation/test commit: 25d41db51fddd1d712e9145c41488fc95b3fcfd9
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -101,6 +101,8 @@ Small but technically substantial financial payment engine for the owner's Java 
 - 4cd8cc05f88c5ba0c93b6fdf36d3cb77b63f7f47 — bounded tests/containers/kubernetes_recovery.py for actual Kafka group partition assignments mapped to Ready pod IPs, scaling 1→2→3→1, processor replacement, distinct/repeated payments, three stateful pod replacements, persisted PVC and journal/outbox identities and Kafka offsets, final payment.
 - 93328ca07edcd4eb1c39ea9ca4be9b7f20d95712 — execute recovery acceptance in Kubernetes CI after successful one-payment smoke, same loopback port-forward session and disposable cluster.
 
+- 25d41db51fddd1d712e9145c41488fc95b3fcfd9 — correct the recovery test's Kafka 4.0 verbose consumer group parser, using named header columns and CURRENT-ASSIGNMENT topic:partition-list syntax. Add six regression tests and raw CLI/Ready pod diagnostics on assignment timeout. No application logic changes.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
@@ -183,7 +185,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Resilience evidence: all nine archived log strings match the fetched original E2E #24 job. Frontend CI #25 (49797550770): completed, success. Tests  42 passed (42); job 153420878971.
 - Container CI: Backend #29 and Frontend #26/#27 passed. End-to-End CI #25 (49798883287) completed success (job 153425515145), all previous scenarios passed. Infrastructure CI #4 (49799118962) and #5 (49799225768) completed success, including application-images jobs 153426333566/153426706338: actual non-root container stack served Angular assets/deep links and verified same-origin health, JWT, idempotent payment, ledger and reconciliation. Latest smoke also asserted public Location and actual JS bundle. No Docker run in chat. Browser JavaScript acceptance remains pending.
 - Kubernetes CI #1 (49800693478): completed success, job 153431766222. Pinned kind/node image, real cluster, topic Job, all three application rollouts, three bound PVCs, non-root UIDs and full same-origin HTTP smoke verified. Initial port-forward connection retry succeeded; no failed step. Browser JavaScript execution not tested.
-- Kubernetes recovery CI: Kubernetes CI #2 (49801860760): in_progress, pending; Infrastructure CI #6 (49801860829): in_progress, pending; Kubernetes CI #3 (49801907181): in_progress, pending. #2 only baseline smoke (script committed but not yet invoked); #3 runs the new recovery suite. Inspect actual job logs before claiming scale-out or persistence verified.
+- Kubernetes recovery CI: Kubernetes #2 (49801860760) and Infrastructure #6 (49801860829) completed success (baseline HTTP smoke); Kubernetes #3 (49801907181, job 153435983970) failed in recovery after successful baseline smoke: Timed out waiting for 1 consumers with all three partitions assigned. No scale-out or replacement reached. Inspection of Apache Kafka 4.0.0 ConsumerGroupCommand.java confirms old parser expected obsolete parentheses and a single assignment column; actual verbose output has CURRENT-EPOCH/CURRENT-ASSIGNMENT/TARGET-EPOCH/TARGET-ASSIGNMENT and topic:0,1,2 syntax. New parser maps named columns, checks exact topic/count/unique partitions, distinguishes current from target, retains Ready pod IP and exclusive coverage assertions. Six parser regression tests run before kind setup; diagnostics capture original CLI output on future assignment failure. Kubernetes CI #4 (49805129137): in_progress, pending; Infrastructure CI #7 (49805129075): in_progress, pending Actual regression tests and cluster recovery still need completed CI evidence.
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
 - Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Engineering Lab validation as recorded above; observed HTTP timings are scenario measurements, not benchmark or coverage percentages.
 
@@ -193,7 +195,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect Kubernetes CI #3 (49801907181) for 93328ca07edcd4eb1c39ea9ca4be9b7f20d95712; confirm actual group assignments, replacement, durable snapshot and final payment PASS lines; fix actual failures. If approved, proceed to Jenkins pipeline with independent Maven verify stages, Angular build/tests, JaCoCo report archive and documented local agent prerequisites; SonarQube next. No public deployment or browser acceptance claim.
+1. Inspect CI for 25d41db51fddd1d712e9145c41488fc95b3fcfd9; verify six parser regression tests then actual group assignments, processor pod replacement, same PVC/journal/outbox IDs and persisted offsets, and final payment. Fix any remaining actual failures before Jenkins. If recovery passes, proceed to Jenkins Maven/Angular pipeline and JaCoCo archive. Keep hosting decision deferred; later test low-resource deployment before any paid VPS selection.
 2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
@@ -229,7 +231,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 - [ ] SonarQube and quality gates
 - [x] Application containerization and full-stack Compose (Infrastructure CI #4/#5 and E2E #25 passed)
 - [x] Local Kubernetes baseline (Kubernetes CI #1 passed)
-- [ ] Kubernetes scale-out and pod recovery (implemented; CI #3 pending at last check)
+- [ ] Kubernetes scale-out and pod recovery (CI #3 failed on Kafka CLI parser; fix committed, revalidation pending)
 - [ ] Jenkins and observability
 - [ ] Reproducible load tests, final validation and deployment docs
 
