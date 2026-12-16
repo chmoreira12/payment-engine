@@ -7,7 +7,8 @@ import { PaymentApi } from '../../core/api/payment-api.service';
 import { CONCURRENCY, ExperimentResult, IdempotencyExperiment, REQUEST_COUNT } from './idempotency-experiment';
 
 import { BalanceContention, ContentionResult, CONTENTION_COUNT, CONTENTION_CONCURRENCY } from './balance-contention';
-import { AsyncProcessing, ASYNC_COUNT, ASYNC_CONCURRENCY, ProgressSample } from './async-processing';
+import { AsyncProcessing, AsyncResult, ASYNC_COUNT, ASYNC_CONCURRENCY, ProgressSample, THROUGHPUT_COUNT, THROUGHPUT_CONCURRENCY } from './async-processing';
+import { measure } from './throughput-metrics';
 import { formatBrl } from '../../core/api/money';
 
 @Component({
@@ -33,9 +34,12 @@ export class Lab {
   readonly result = signal<ExperimentResult | null>(null);
   readonly contentionResult = signal<ContentionResult | null>(null);
   readonly samples = signal<readonly ProgressSample[]>([]);
+  readonly throughput = signal<ReturnType<typeof measure> | null>(null);
+  readonly throughputCount = THROUGHPUT_COUNT;
+  readonly throughputConcurrency = THROUGHPUT_CONCURRENCY;
   readonly asyncCount = ASYNC_COUNT;
   readonly asyncConcurrency = ASYNC_CONCURRENCY;
-  readonly mode = signal<'idempotency' | 'contention' | 'async'>('idempotency');
+  readonly mode = signal<'idempotency' | 'contention' | 'async' | 'throughput'>('idempotency');
   readonly count = REQUEST_COUNT;
   readonly contentionCount = CONTENTION_COUNT;
   readonly contentionConcurrency = CONTENTION_CONCURRENCY;
@@ -52,12 +56,15 @@ export class Lab {
     });
   }
 
-  run(acknowledged: boolean, mode: 'idempotency' | 'contention' | 'async' = 'idempotency'): void {
+  metric(value: number | null): string { return value === null ? '—' : value.toFixed(1); }
+
+  run(acknowledged: boolean, mode: 'idempotency' | 'contention' | 'async' | 'throughput' = 'idempotency'): void {
     if (!acknowledged || !this.auth.operator() || !this.auth.token() || !this.enabled()
         || this.checking() || this.busy() || this.runKey() || this.error()) return;
     this.result.set(null);
     this.contentionResult.set(null);
     this.samples.set([]);
+    this.throughput.set(null);
     this.mode.set(mode);
     this.busy.set(true);
     let key: string;
@@ -73,13 +80,14 @@ export class Lab {
       this.runKey.set(key);
     };
     const execution: Observable<ExperimentResult> = mode === 'contention'
-      ? this.contention.run(key, reserve) : mode === 'async'
-        ? this.asynchronous.run(key, reserve, sample => this.samples.update(rows => [...rows, sample]))
+      ? this.contention.run(key, reserve) : (mode === 'async' || mode === 'throughput')
+        ? this.asynchronous.run(key, reserve, sample => this.samples.update(rows => [...rows, sample]), mode)
         : this.experiment.run(key, reserve);
     execution.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
       next: result => {
         this.result.set(result);
         if (mode === 'contention') this.contentionResult.set(result as ContentionResult);
+        if (mode === 'throughput') this.throughput.set(measure(result as AsyncResult));
       },
       error: () => this.error.set('Experiment interrupted. Acceptance may be unconfirmed; inspect history before further work.'),
     });

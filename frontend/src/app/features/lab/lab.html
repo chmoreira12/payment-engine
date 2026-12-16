@@ -20,6 +20,11 @@
     <p class="muted">Expected: 20 completed payments, 20 request events, 20 outcome events and 20 balanced journal pairs. No forced delay or broker controls.</p>
   </section>
   <section class="panel">
+    <h2>04 / Throughput &amp; latency</h2>
+    <p class="muted">Fixed local workload; all 100 distinct BRL 1.00 payments must complete. Measure acceptance separately from terminal projection. This is not a production capacity benchmark.</p>
+    <div class="metrics"><div><small>Distinct payments</small><strong>{{ throughputCount }}</strong></div><div><small>Max in flight</small><strong>{{ throughputConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 1,00</strong></div></div>
+  </section>
+  <section class="panel">
     <h2>Run one experiment</h2>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (runKey(); as key) {
@@ -30,11 +35,12 @@
         <button class="primary" type="button" (click)="run(ack.checked, 'idempotency')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run idempotency experiment</button>
         <button class="primary" type="button" (click)="run(ack.checked, 'contention')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run balance contention</button>
         <button class="primary" type="button" (click)="run(ack.checked, 'async')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run asynchronous processing</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'throughput')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run throughput &amp; latency</button>
       </div>
     }
-    @if (busy()) { <p class="muted" role="status">{{ mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
+    @if (busy()) { <p class="muted" role="status">{{ mode() === 'throughput' ? 'Throughput & latency' : mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
   </section>
-  @if (mode() === 'async' && samples().length) {
+  @if ((mode() === 'async' || mode() === 'throughput') && samples().length) {
     <section class="panel">
       <h2>Observed asynchronous progress</h2>
       <p class="muted">Independent reads after submission, not a single atomic snapshot. Counts refer only to the submitted IDs. Short-lived states may not be observed.</p>
@@ -43,8 +49,8 @@
           <div><small>Pending</small><strong>{{ latest.pending }}</strong></div>
           <div><small>Completed</small><strong>{{ latest.completed }}</strong></div>
           <div><small>Rejected</small><strong>{{ latest.rejected }}</strong></div>
-          <div><small>Requests published</small><strong>{{ latest.requestPublished }}/{{ asyncCount }}</strong></div>
-          <div><small>Outcomes published</small><strong>{{ latest.outcomePublished }}/{{ asyncCount }}</strong></div>
+          <div><small>Requests published</small><strong>{{ latest.requestPublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
+          <div><small>Outcomes published</small><strong>{{ latest.outcomePublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
         </div>
       }
       <div class="table-scroll"><table><thead><tr><th>Elapsed (ms)</th><th>Pending</th><th>Completed</th><th>Rejected</th><th>Request published</th><th>Outcome published</th></tr></thead><tbody>
@@ -56,9 +62,26 @@
   }
   @if (result(); as report) {
     <section class="panel">
-      <div class="heading"><h2>{{ mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
+      <div class="heading"><h2>{{ mode() === 'throughput' ? 'Throughput & latency' : mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
       <p>{{ report.message }}</p>
       <div class="metrics"><div><small>Attempt results</small><strong>{{ report.attempts.length }}</strong></div><div><small>Submission window</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
+      @if (throughput(); as measured) {
+        <div class="metrics">
+          <div><small>Confirmed HTTP 202</small><strong>{{ measured.accepted }}</strong></div>
+          <div><small>Unconfirmed attempts (%)</small><strong>{{ metric(measured.unconfirmedPercent) }}</strong></div>
+          <div><small>Confirmed acceptance / s</small><strong>{{ metric(measured.acceptanceRate) }}</strong></div>
+          <div><small>Verified completed / s (batch)</small><strong>{{ metric(measured.completedRate) }}</strong></div>
+          <div><small>Terminal batch observation (ms)</small><strong>{{ metric(measured.terminalMs) }}</strong></div>
+        </div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Latency (ms)</th><th scope="col">Samples</th><th scope="col">Mean</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th><th scope="col">Max</th></tr></thead><tbody>
+          @for (row of [{ name: 'Confirmed HTTP 202', value: measured.http }, { name: 'Acceptance to terminal projection', value: measured.projection }]; track row.name) {
+            @if (row.value; as d) {
+              <tr><td>{{ row.name }}</td><td>{{ d.count }}</td><td>{{ metric(d.mean) }}</td><td>{{ metric(d.p50) }}</td><td>{{ metric(d.p95) }}</td><td>{{ metric(d.p99) }}</td><td>{{ metric(d.max) }}</td></tr>
+            } @else { <tr><td>{{ row.name }}</td><td colspan="6">Unavailable / unverified</td></tr> }
+          }
+        </tbody></table></div>
+        <p class="muted">Nearest-rank percentiles. HTTP timing uses the browser monotonic clock, excludes unconfirmed attempts from latency distribution, includes proxy/network. Projection latency uses payment updatedAt minus createdAt, with millisecond resolution and local clock assumptions. Batch completion rate uses time from first submission until the terminal snapshot was observed, including polling delay; it is not broker throughput. No production capacity inference.</p>
+      }
       @if (contentionResult(); as observed) {
         <div class="metrics">
           <div><small>Completed</small><strong>{{ observed.completed ?? '—' }}</strong></div>
@@ -81,5 +104,5 @@
       <p class="muted">Client-observed timings include the HTTP and proxy path. This is not a benchmark, and absence of a response is not financial rejection.</p>
     </section>
   }
-  <section class="panel"><h2>Next experiments</h2><p class="muted">Measured throughput scenarios are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
+  <section class="panel"><h2>Next experiments</h2><p class="muted">Larger reproducible load workloads and external fault evidence presentation are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
 </section>
