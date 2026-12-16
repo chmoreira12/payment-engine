@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 
 from payment_flow import (SOURCE, DESTINATION, REQUEST_TOPIC, db, http, await_status,
-                          produce, main as payment_flow)
+                          produce, auth_headers, main as payment_flow)
 
 
 class Service:
@@ -28,7 +28,11 @@ class Service:
         if command is None:
             command = ["java", "-jar", f"services/{self.name}/target/{self.name}-0.1.0-SNAPSHOT.jar"]
         with open(self.log, "a", encoding="utf-8") as output:
-            self.process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
+            env = os.environ.copy()
+            if self.name == "transaction-processor":
+                for name in ("JWT_PRIVATE_KEY", "DEMO_OPERATOR_PASSWORD", "DEMO_PAYMENT_PASSWORD"):
+                    env.pop(name, None)
+            self.process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, env=env)
 
     def start(self, command=None):
         self.launch(command)
@@ -105,7 +109,7 @@ def payment_database_recovery():
     try:
         req = urllib.request.Request("http://127.0.0.1:8081/api/v1/payments",
                                      data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", "Idempotency-Key": key})
+                                     headers={"Content-Type": "application/json", "Idempotency-Key": key, **auth_headers()})
         try:
             with urllib.request.urlopen(req, timeout=45) as response:
                 raise AssertionError(f"Payment unexpectedly accepted during DB outage: {response.status}")
@@ -240,7 +244,7 @@ def ledger_database_recovery():
 
 def read_api_acceptance():
     def ledger_get(path):
-        with urllib.request.urlopen("http://127.0.0.1:8082" + path, timeout=10) as response:
+        with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8082" + path, headers=auth_headers()), timeout=10) as response:
             return json.load(response)
 
     first = http("/api/v1/payments?page=0&size=3")[1]
@@ -280,7 +284,7 @@ def event_monitor_acceptance():
     base = "/api/v1/operations/outbox"
 
     def ledger_get(path):
-        with urllib.request.urlopen("http://127.0.0.1:8082" + path, timeout=10) as response:
+        with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8082" + path, headers=auth_headers()), timeout=10) as response:
             return json.load(response)
 
     # A terminal payment can become visible just before its relay marks the

@@ -1,6 +1,7 @@
 """Run only against a fresh, isolated demo stack (as created by End-to-End CI)."""
 
 import json
+import os
 import subprocess
 import time
 import urllib.request
@@ -14,8 +15,28 @@ REQUEST_TOPIC = "payments.requested.v1"
 OUTCOME_TOPIC = "payments.outcomes.v1"
 
 
+_access_token = None
+
+
+def login(username="local-demo", password=None):
+    if password is None:
+        password = os.environ["DEMO_OPERATOR_PASSWORD"]
+    req = urllib.request.Request(BASE + "/api/v1/auth/token",
+                                 data=json.dumps({"username": username, "password": password}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.load(response)["accessToken"]
+
+
+def auth_headers():
+    global _access_token
+    if _access_token is None:
+        _access_token = login()
+    return {"Authorization": "Bearer " + _access_token}
+
+
 def http(path, body=None, key=None):
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **auth_headers()}
     if key:
         headers["Idempotency-Key"] = key
     req = urllib.request.Request(BASE + path,

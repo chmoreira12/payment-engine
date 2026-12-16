@@ -64,8 +64,26 @@ class PaymentServiceApplicationTest {
     @Container
     static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.0.0");
 
+    private static final java.security.KeyPair JWT_KEYS = generateJwtKeys();
+    private static final String OPERATOR_PASSWORD = UUID.randomUUID().toString();
+    private static final String PAYMENT_PASSWORD = UUID.randomUUID().toString();
+
+    private static java.security.KeyPair generateJwtKeys() {
+        try {
+            var generator = java.security.KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            return generator.generateKeyPair();
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     @DynamicPropertySource
     static void infrastructureProperties(DynamicPropertyRegistry registry) {
+        registry.add("JWT_PUBLIC_KEY", () -> java.util.Base64.getEncoder().encodeToString(JWT_KEYS.getPublic().getEncoded()));
+        registry.add("JWT_PRIVATE_KEY", () -> java.util.Base64.getEncoder().encodeToString(JWT_KEYS.getPrivate().getEncoded()));
+        registry.add("DEMO_OPERATOR_PASSWORD", () -> OPERATOR_PASSWORD);
+        registry.add("DEMO_PAYMENT_PASSWORD", () -> PAYMENT_PASSWORD);
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
@@ -129,10 +147,36 @@ class PaymentServiceApplicationTest {
                 """.formatted(SOURCE, DESTINATION, amountJson);
     }
 
+    private String token(String username, String password) throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var response = client.send(HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:" + port + "/api/v1/auth/token"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                    .build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            return new tools.jackson.databind.json.JsonMapper().readTree(response.body()).path("accessToken").asText();
+        }
+    }
+
+    private String operatorToken;
+    private synchronized String authorization() {
+        if (operatorToken == null) {
+            try {
+                operatorToken = "Bearer " + token("local-demo", OPERATOR_PASSWORD);
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+        return operatorToken;
+    }
+
     private HttpRequest request(String key, String body) {
         return HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + "/api/v1/payments"))
                 .header("Content-Type", "application/json")
+                .header("Authorization", authorization())
                 .header("Idempotency-Key", key)
                 .timeout(Duration.ofSeconds(30))
                 .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -159,7 +203,7 @@ class PaymentServiceApplicationTest {
             assertThat(created.body()).contains("\"status\":\"PENDING\"", "\"amount\":\"500.00\"");
             String location = created.headers().firstValue("Location").orElseThrow();
             var fetched = client.send(HttpRequest.newBuilder()
-                    .uri(URI.create("http://localhost:" + port + location)).GET().build(),
+                    .uri(URI.create("http://localhost:" + port + location)).header("Authorization", authorization()).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(fetched.statusCode()).isEqualTo(200);
             assertThat(fetched.body()).isEqualTo(created.body());

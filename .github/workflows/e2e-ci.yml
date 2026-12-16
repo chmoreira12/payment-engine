@@ -54,6 +54,18 @@ jobs:
           echo "::add-mask::$l"
           echo "PAYMENTS_DB_PASSWORD=$p" >> "$GITHUB_ENV"
           echo "LEDGER_DB_PASSWORD=$l" >> "$GITHUB_ENV"
+          keyfile=$(mktemp)
+          trap 'rm -f "$keyfile"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$keyfile" 2>/dev/null
+          private=$(openssl pkcs8 -topk8 -nocrypt -in "$keyfile" -outform DER | base64 -w0)
+          public=$(openssl pkey -in "$keyfile" -pubout -outform DER | base64 -w0)
+          operator=$(openssl rand -hex 24)
+          payment=$(openssl rand -hex 24)
+          for value in "$private" "$operator" "$payment"; do echo "::add-mask::$value"; done
+          echo "JWT_PRIVATE_KEY=$private" >> "$GITHUB_ENV"
+          echo "JWT_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+          echo "DEMO_OPERATOR_PASSWORD=$operator" >> "$GITHUB_ENV"
+          echo "DEMO_PAYMENT_PASSWORD=$payment" >> "$GITHUB_ENV"
       - name: Start fresh infrastructure
         id: infrastructure
         run: |

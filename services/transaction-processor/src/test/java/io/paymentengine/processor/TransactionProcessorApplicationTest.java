@@ -58,8 +58,21 @@ class TransactionProcessorApplicationTest {
     @Container
     static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.0.0");
 
+    private static final java.security.KeyPair JWT_KEYS = generateJwtKeys();
+
+    private static java.security.KeyPair generateJwtKeys() {
+        try {
+            var generator = java.security.KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            return generator.generateKeyPair();
+        } catch (java.security.GeneralSecurityException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
     @DynamicPropertySource
     static void infrastructureProperties(DynamicPropertyRegistry registry) {
+        registry.add("JWT_PUBLIC_KEY", () -> java.util.Base64.getEncoder().encodeToString(JWT_KEYS.getPublic().getEncoded()));
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
