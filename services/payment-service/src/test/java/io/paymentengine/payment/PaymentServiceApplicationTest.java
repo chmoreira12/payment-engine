@@ -505,6 +505,46 @@ class PaymentServiceApplicationTest {
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
+    @Autowired
+    private org.springframework.security.oauth2.jwt.JwtEncoder jwtEncoder;
+
+    private String signedTestToken(String issuer, String audience, Instant expiration) {
+        var claims = org.springframework.security.oauth2.jwt.JwtClaimsSet.builder()
+                .issuer(issuer).subject("local-demo").audience(List.of(audience))
+                .issuedAt(Instant.now().minusSeconds(300)).expiresAt(expiration)
+                .claim("scope", "payments operations").build();
+        return jwtEncoder.encode(org.springframework.security.oauth2.jwt.JwtEncoderParameters.from(
+                org.springframework.security.oauth2.jwt.JwsHeader.with(
+                        org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256).build(),
+                claims)).getTokenValue();
+    }
+
+    @Test
+    void rejectsExpiredWrongIssuerWrongAudienceAndTamperedTokens() throws Exception {
+        var valid = signedTestToken("payment-engine", "payment-engine-api", Instant.now().plusSeconds(600));
+        var parts = valid.split("\\.");
+        String tampered = parts[0] + "." + parts[1] + "."
+                + (parts[2].startsWith("A") ? "B" : "A") + parts[2].substring(1);
+        var invalid = List.of(
+                signedTestToken("payment-engine", "payment-engine-api", Instant.now().minusSeconds(180)),
+                signedTestToken("other-issuer", "payment-engine-api", Instant.now().plusSeconds(600)),
+                signedTestToken("payment-engine", "other-audience", Instant.now().plusSeconds(600)),
+                tampered);
+        try (var client = HttpClient.newHttpClient()) {
+            for (String token : invalid) {
+                var request = HttpRequest.newBuilder()
+                        .uri(URI.create("http://localhost:" + port + "/api/v1/payments"))
+                        .header("Authorization", "Bearer " + token).GET().build();
+                assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
+                        .isEqualTo(401);
+            }
+            var request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:" + port + "/api/v1/payments"))
+                    .header("Authorization", "Bearer " + valid).GET().build();
+            assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        }
+    }
+
     @LocalServerPort
     private int port;
 

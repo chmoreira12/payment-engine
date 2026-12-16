@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 
 from payment_flow import (SOURCE, DESTINATION, REQUEST_TOPIC, db, http, await_status,
-                          produce, auth_headers, main as payment_flow)
+                          produce, auth_headers, login, main as payment_flow)
 
 
 class Service:
@@ -320,6 +320,60 @@ def event_monitor_acceptance():
     print("PASS: correlated request/outcome outbox metadata, pagination, publication state and retry history", flush=True)
 
 
+def security_acceptance():
+    def exchange(port, path, headers=None, body=None, expected=200):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}" + path,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                assert response.status == expected, response.status
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            assert error.code == expected, (path, error.code, expected)
+            return None
+
+    for port, path in ((8081, "/api/v1/payments"), (8082, "/api/v1/accounts"),
+                       (8081, "/api/v1/operations/outbox"), (8082, "/api/v1/operations/outbox")):
+        exchange(port, path, expected=401)
+        exchange(port, path, {"Authorization": "Bearer invalid-token"}, expected=401)
+    exchange(8081, "/api/v1/auth/token", body={"username": "local-demo", "password": "invalid"}, expected=401)
+    second = {"Authorization": "Bearer " + login("second-demo", os.environ["DEMO_PAYMENT_PASSWORD"])}
+    assert exchange(8081, "/api/v1/payments", second)["totalElements"] == 0
+    for port, path in ((8081, "/api/v1/operations/payments/summary"),
+                       (8081, "/api/v1/operations/outbox"), (8082, "/api/v1/accounts"),
+                       (8082, "/api/v1/operations/ledger/reconciliation")):
+        exchange(port, path, second, expected=403)
+
+    original = http("/api/v1/payments?status=REJECTED")[1]["items"][0]
+    original_id = str(uuid.UUID(original["id"]))
+    exchange(8081, "/api/v1/payments/" + original_id, second, expected=404)
+    key = db("payments-db", f"SELECT idempotency_key FROM payments WHERE id = '{original_id}'")
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": original["amount"], "currency": "BRL"}
+    headers = {**second, "Idempotency-Key": key}
+    created = exchange(8081, "/api/v1/payments", headers, body, expected=202)
+    repeated = exchange(8081, "/api/v1/payments", headers, body, expected=202)
+    assert created["id"] == repeated["id"] and created["id"] != original_id
+    second_id = str(uuid.UUID(created["id"]))
+    deadline = time.monotonic() + 60
+    while True:
+        state = exchange(8081, "/api/v1/payments/" + second_id, second)
+        if state["status"] == "REJECTED":
+            assert state["reasonCode"] == "INSUFFICIENT_FUNDS"
+            break
+        assert state["status"] == "PENDING" and time.monotonic() < deadline
+        time.sleep(0.5)
+    exchange(8081, "/api/v1/payments/" + second_id, auth_headers(), expected=404)
+    assert http("/api/v1/payments")[1]["totalElements"] == 7
+    assert exchange(8081, "/api/v1/payments", second)["totalElements"] == 1
+    event_id = db("payments-db", f"SELECT event_id FROM payment_outbox WHERE payment_id = '{second_id}'")
+    exchange(8081, "/api/v1/operations/outbox/" + event_id, auth_headers(), expected=404)
+    assert exchange(8082, "/api/v1/accounts/" + SOURCE, auth_headers())["balance"] == "350.00"
+    print("PASS: JWT login, unauthenticated and forbidden requests, cross-caller isolation and scoped idempotency", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -335,6 +389,7 @@ def main():
         ledger_database_recovery()
         read_api_acceptance()
         event_monitor_acceptance()
+        security_acceptance()
 
 
 if __name__ == "__main__":
