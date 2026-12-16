@@ -1,0 +1,94 @@
+name: Kubernetes CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/kubernetes/**'
+      - '.github/workflows/kubernetes-ci.yml'
+      - 'services/**'
+      - 'frontend/**'
+      - 'tests/containers/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infrastructure/kubernetes/**'
+      - '.github/workflows/kubernetes-ci.yml'
+      - 'services/**'
+      - 'frontend/**'
+      - 'tests/containers/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install pinned kind
+        run: |
+          curl --fail --silent --show-error --location https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  $RUNNER_TEMP/kind" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/kind"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Generate disposable passwords
+        run: |
+          p=$(openssl rand -hex 24)
+          l=$(openssl rand -hex 24)
+          echo "::add-mask::$p"
+          echo "::add-mask::$l"
+          echo "PAYMENTS_DB_PASSWORD=$p" >> "$GITHUB_ENV"
+          echo "LEDGER_DB_PASSWORD=$l" >> "$GITHUB_ENV"
+          keyfile=$(mktemp)
+          trap 'rm -f "$keyfile"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$keyfile" 2>/dev/null
+          private=$(openssl pkcs8 -topk8 -nocrypt -in "$keyfile" -outform DER | base64 -w0)
+          public=$(openssl pkey -in "$keyfile" -pubout -outform DER | base64 -w0)
+          operator=$(openssl rand -hex 24)
+          payment=$(openssl rand -hex 24)
+          for value in "$private" "$operator" "$payment"; do echo "::add-mask::$value"; done
+          echo "JWT_PRIVATE_KEY=$private" >> "$GITHUB_ENV"
+          echo "JWT_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+          echo "DEMO_OPERATOR_PASSWORD=$operator" >> "$GITHUB_ENV"
+          echo "DEMO_PAYMENT_PASSWORD=$payment" >> "$GITHUB_ENV"
+      - name: Build application images
+        run: docker compose -f compose.yaml -f compose.apps.yaml build
+      - name: Create disposable kind cluster
+        id: cluster
+        run: kind create cluster --name payment-engine --config infrastructure/kubernetes/local/kind.yaml --wait 180s
+      - name: Import application images
+        run: |
+          kind load docker-image --name payment-engine payment-engine/payment-service:local payment-engine/transaction-processor:local payment-engine/operations-console:local
+      - name: Deploy local stack
+        run: bash infrastructure/kubernetes/local/deploy.sh
+      - name: Check application runtime users and persistent storage
+        run: |
+          for service in payment-service transaction-processor console; do
+            test "$(kubectl --context kind-payment-engine -n payment-engine exec "deployment/$service" -- id -u)" != 0
+          done
+          kubectl --context kind-payment-engine -n payment-engine get pvc -o json | python3 -c 'import json,sys; items=json.load(sys.stdin)["items"]; assert len(items)==3 and all(x["status"]["phase"]=="Bound" for x in items)'
+      - name: Verify payment flow through Kubernetes service
+        run: |
+          kubectl --context kind-payment-engine -n payment-engine port-forward --address 127.0.0.1 service/console 8080:8080 > "$RUNNER_TEMP/payment-engine-port-forward.log" 2>&1 &
+          forward=$!
+          trap 'kill "$forward" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/healthz
+          python3 tests/containers/smoke.py
+      - name: Diagnostics
+        if: failure() && steps.cluster.outcome == 'success'
+        run: |
+          kubectl --context kind-payment-engine -n payment-engine get pods,svc,pvc,jobs -o wide
+          kubectl --context kind-payment-engine -n payment-engine get events --sort-by=.lastTimestamp
+          for resource in statefulset/payments-db statefulset/ledger-db statefulset/kafka job/kafka-init deployment/payment-service deployment/transaction-processor deployment/console; do
+            kubectl --context kind-payment-engine -n payment-engine logs "$resource" --tail=80 || true
+          done
+      - name: Delete disposable cluster
+        if: always() && steps.cluster.outcome != 'skipped'
+        run: kind delete cluster --name payment-engine
