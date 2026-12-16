@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** service foundations added. Payment processing and the operational guarantees described below remain targets, not verified features.
+**Status:** service foundations and local infrastructure configuration added. Payment processing and the operational guarantees described below remain targets, not verified features.
 
 ## Purpose
 
@@ -39,29 +39,72 @@ Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/
 
 ## Running the project
 
-### Backend foundations
+### Local infrastructure and backend
 
-Prerequisites: JDK 21 and Maven 3.6.3 or later (a current Maven 3.9.x release is recommended).
+Prerequisites: JDK 21, Maven 3.6.3+ (3.9.x recommended), Docker Engine and Docker Compose v2 with --wait support.
 
-Both services currently contain only their Spring Boot entry point and Actuator health endpoints. No database or Kafka is required yet.
+From the repository root, create local-only passwords:
 
-Run the builds independently from the repository root:
+```sh
+cp .env.example .env
+# Edit .env and set two different local-only passwords.
+docker compose up -d --wait payments-db ledger-db kafka
+docker compose run --rm --no-deps kafka-init
+```
+
+The one-shot topic initializer is safe to rerun against the same broker; it creates missing topics but does not alter existing topic definitions.
+
+| Component | Host endpoint | Database / role |
+| --- | --- | --- |
+| Payment PostgreSQL | localhost:5433 | payments / payment_app |
+| Ledger PostgreSQL | localhost:5434 | ledger / ledger_app |
+| Kafka | localhost:9092 | KRaft, one broker |
+| Payment Service | localhost:8081 | HTTP |
+| Transaction Processor | localhost:8082 | HTTP |
+
+Containers on the Compose network use kafka:29092, payments-db:5432 and ledger-db:5432. The databases have separate persistent volumes. The PostgreSQL roles created by the image own their respective development instances; production least-privilege roles are not implemented. The Kafka setup uses local plaintext, replication factor one and three partitions per payment topic; it is not production-grade security or high availability. All host ports are bound to loopback.
+
+Build and test both projects independently; tests use disposable PostgreSQL and Kafka containers, not the local Compose databases. Docker must be running:
 
 ```sh
 mvn -f services/payment-service/pom.xml clean verify
 mvn -f services/transaction-processor/pom.xml clean verify
 ```
 
-Start each service in a separate terminal:
+For each service terminal, export the variables from your own trusted local .env file before starting it. Docker Compose reads .env automatically, but Maven does not. Use shell-compatible password values or export manually.
 
 ```sh
+set -a
+. ./.env
+set +a
 mvn -f services/payment-service/pom.xml spring-boot:run
+```
+
+In a second terminal:
+
+```sh
+set -a
+. ./.env
+set +a
 mvn -f services/transaction-processor/pom.xml spring-boot:run
 ```
 
 ```sh
 curl http://localhost:8081/actuator/health
 curl http://localhost:8082/actuator/health
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 ```
 
-Expected response: a JSON object with status UP. The default ports are 8081 and 8082; override with SERVER_PORT if needed. GitHub Actions runs Maven verify independently for each service. Passing CI or local results must be checked before treating the build as validated. No payment API is available yet.
+Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway is configured; domain migrations, entities and payment endpoints are not implemented yet. No payment events are sent or consumed yet.
+
+Stop the local infrastructure without deleting data:
+
+```sh
+docker compose down
+```
+
+To deliberately reset only this demo's data, use docker compose down -v (destructive: removes the project database and Kafka volumes). Changing initialization passwords does not change existing PostgreSQL users in persisted volumes.
+
+## Continuous integration
+
+Backend CI builds and tests each service independently. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
