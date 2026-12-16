@@ -153,6 +153,17 @@ The ledger check compares every materialized account balance with signed journal
 
 The E2E CI scenario also stops the actual Kafka container, accepts a new payment while the broker is down, verifies its unpublished event and pending status, restarts Kafka on the same volume, and asserts that the original event settles once. See the checkpoint for the actual test result. The test deliberately interrupts infrastructure and must only run on a fresh disposable stack.
 
+Inspect a specific payment using its UUID (replace PAYMENT_ID with the returned ID):
+
+```sh
+curl -fsS http://127.0.0.1:8081/api/v1/payments/PAYMENT_ID
+curl -i http://127.0.0.1:8082/api/v1/operations/ledger/payments/PAYMENT_ID
+```
+
+The processor returns its own durable outcome, original amount and accounts, journal ID or rejection reason, outcome event ID and publication timestamp. HTTP 404 means that the processor did not observe a committed record at the time of the query; it does not establish financial failure. Compare snapshots from both services manually; no automatic repair or cross-service transaction is introduced.
+
+End-to-End CI now also kills and restarts the processor JVM and stops/restarts the Payment Service PostgreSQL container, checking that a queued request settles once and that a request not durably accepted during database downtime can be retried with the same key. The Python suite owns the JVMs and cleans up its own processes. These additional tests require a fresh disposable stack; see the checkpoint for actual validation.
+
 See [reconciliation and recovery](docs/architecture/reconciliation-and-recovery.md).
 
 ## Continuous integration
