@@ -70,7 +70,7 @@ jobs:
             test "$(kubectl --context kind-payment-engine -n payment-engine exec "deployment/$service" -- id -u)" != 0
           done
           kubectl --context kind-payment-engine -n payment-engine get pvc -o json | python3 -c 'import json,sys; items=json.load(sys.stdin)["items"]; assert len(items)==3 and all(x["status"]["phase"]=="Bound" for x in items)'
-      - name: Verify payment flow through Kubernetes service
+      - name: Verify payment flow, consumer scaling and persistent recovery
         run: |
           kubectl --context kind-payment-engine -n payment-engine port-forward --address 127.0.0.1 service/console 8080:8080 > "$RUNNER_TEMP/payment-engine-port-forward.log" 2>&1 &
           forward=$!
@@ -81,6 +81,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8080/healthz
           python3 tests/containers/smoke.py
+          python3 tests/containers/kubernetes_recovery.py
       - name: Diagnostics
         if: failure() && steps.cluster.outcome == 'success'
         run: |
