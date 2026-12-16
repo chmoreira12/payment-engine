@@ -1,6 +1,7 @@
 package io.paymentengine.processor;
 
 import org.junit.jupiter.api.Test;
+import io.paymentengine.processor.reconciliation.LedgerPaymentQueryService;
 import io.paymentengine.processor.reconciliation.LedgerReconciliationService;
 import io.paymentengine.processor.application.TransactionProcessingService;
 import io.paymentengine.processor.domain.PaymentInstruction;
@@ -311,6 +312,34 @@ class TransactionProcessorApplicationTest {
             status.setRollbackOnly();
         });
         assertThat(reconciliation.inspect().consistent()).isTrue();
+    }
+
+    @Autowired
+    private LedgerPaymentQueryService ledgerPaymentQuery;
+
+    @Test
+    void queriesAuthoritativeOutcomeAndPublicationStateWithoutChangingIt() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "25.00");
+        assertThat(ledgerPaymentQuery.find(payment.paymentId())).isEmpty();
+
+        var result = processor.process(payment);
+        var snapshot = ledgerPaymentQuery.find(payment.paymentId()).orElseThrow();
+        assertThat(snapshot.status()).isEqualTo("COMPLETED");
+        assertThat(snapshot.amount()).isEqualTo("25.00");
+        assertThat(snapshot.sourceAccountId()).isEqualTo(accounts.source());
+        assertThat(snapshot.destinationAccountId()).isEqualTo(accounts.destination());
+        assertThat(snapshot.journalId()).isEqualTo(result.journalId());
+        assertThat(snapshot.outcomeEventId()).isNotNull();
+        assertThat(snapshot.outcomePublishedAt()).isNull();
+        assertThat(ledgerPaymentQuery.find(payment.paymentId())).contains(snapshot);
+
+        var rejected = instruction(accounts, "1000.00");
+        processor.process(rejected);
+        var rejectedSnapshot = ledgerPaymentQuery.find(rejected.paymentId()).orElseThrow();
+        assertThat(rejectedSnapshot.status()).isEqualTo("REJECTED");
+        assertThat(rejectedSnapshot.reasonCode()).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(rejectedSnapshot.journalId()).isNull();
     }
 
     @LocalServerPort
