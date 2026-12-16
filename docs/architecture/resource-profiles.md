@@ -85,3 +85,17 @@ Load #6 (49873779069) passed baseline/default, balanced/default, compact/tuned a
 Jobs 153690726873, 153690727171 and 153690726994 respectively. All passed financial and runtime acceptance. Compact tuned repeated its improvement versus the #5 default, balanced tuned reduced observed wall time 73.9% versus #6 default; independent runner samples, not production guarantees. Default scheduling remains unchanged.
 
 Load CI now builds all three application images once (serial Compose build), saves them as a compressed short-retention artifact, and each matrix job imports the same images and runs with --no-build. This reduces redundant dependency acquisition and improves comparability; it cannot eliminate upstream outages. Local runner still builds by default; LOAD_PREBUILT_IMAGES=true is optional and requires the three local image tags. Full new matrix acceptance pending.
+
+## Shared-image acceptance (Load CI #7)
+
+Load CI #7 (49876006374) succeeded: build-images job 153698675109 and all five independent workloads passed using the shared application image artifact. Each verified 1000 completed, 2000 payment entries, ten repeats, drained outboxes, reconciled balances and zero HTTP errors. Constrained jobs passed enforced limits and final health/OOM/restart checks.
+
+| Case | Job | Completion wall s | HTTP acceptances/s | HTTP P95 ms | Sampled peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Baseline/default | 153699476545 | 113.274 | 210.882 | 135.290 | Not measured |
+| Compact/default | 153699476634 | 121.273 | 71.613 | 393.026 | 1125.057 |
+| Compact/tuned | 153699476526 | 51.913 | 42.673 | 597.451 | 1158.102 |
+| Balanced/default | 153699476476 | 118.397 | 87.086 | 293.080 | 1202.401 |
+| Balanced/tuned | 153699476778 | 40.052 | 60.289 | 414.006 | 1127.756 |
+
+Both tuned workloads verified, with observed completion wall reductions of 57.2% and 66.2%; HTTP intake latency increased. Default unchanged, tuned remains opt-in. Measurements are runner-specific and do not establish actual VPS capacity or production SLAs.

@@ -6,9 +6,9 @@ This is an evidence checklist, not a production certification. No hosting, domai
 
 - Backend #36, E2E #32, Kubernetes #14, Infrastructure #14 passed after signed apt retry changes.
 - Infrastructure #13 passed actual protected metrics, connected tracing and Grafana queries.
-- Load #4 passed all default profiles. Load #5 and #6 together verified both tuned profiles; #6 compact/default failed before workload due to Maven Central HTTP 429. Shared-image matrix rerun pending.
+- Load #4 passed all default profiles. Load #5 and #6 together verified both tuned profiles; #6 compact/default failed before workload due to Maven Central HTTP 429. Shared-image Load CI #7 passed all five cases; see resource-profiles.md for actual measurements.
 - SonarQube #1 established initial coverage/duplication baseline; new-code gate enforcement remains unverified.
-- Frontend component tests and container static asset/API smoke are verified; real-browser acceptance implemented in tests/containers/browser.py; Infrastructure CI validation pending. Jenkins runtime verification remains deferred to owner.
+- Frontend component tests and container static asset/API smoke are verified; real-browser acceptance implemented in tests/containers/browser.py; Infrastructure CI #15 passed smoke, metrics and tracing but failed before browser execution because Playwright 1.51.0 does not support ubuntu26.04-x64. dcf74f5 pins the application-images job to ubuntu-24.04; revalidation pending. Jenkins runtime verification remains deferred to owner.
 
 ## Before public deployment
 
