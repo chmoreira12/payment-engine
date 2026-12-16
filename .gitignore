@@ -31,3 +31,5 @@ sonar-ci-results/
 
 # Local metrics scrape credentials
 infrastructure/observability/.secrets/
+
+/load-results/

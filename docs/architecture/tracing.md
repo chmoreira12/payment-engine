@@ -1,6 +1,6 @@
 # Local distributed tracing
 
-Status: implemented; CI acceptance pending. The optional local overlay uses the OpenTelemetry Java SDK and OTLP HTTP exporter (Spring Boot-managed dependencies), OpenTelemetry Collector 0.119.0, Tempo 2.7.1 and the existing Grafana. This is an explicit payment-flow instrumentation, not comprehensive automatic instrumentation of all HTTP, SQL or Kafka operations.
+Status: verified in Infrastructure CI #13 (49820170975, job 153500107015); logs confirm the connected five-span trace and Grafana Tempo datasource query. The optional local overlay uses the OpenTelemetry Java SDK and OTLP HTTP exporter (Spring Boot-managed dependencies), OpenTelemetry Collector 0.119.0, Tempo 2.7.1 and the existing Grafana. This is an explicit payment-flow instrumentation, not comprehensive automatic instrumentation of all HTTP, SQL or Kafka operations.
 
 ## Flow and guarantees
 

@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: aa081c16af59c2eeae12ebf076809022e4db43e5
+Latest implementation/test commit: 07f0e0298ba05b32ba6f0530019b91e66a35d2bb
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,9 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Tracing Infrastructure CI #13 (49820170975, job 153500107015) completed success; actual PASS logs verified both services and both durable outbox boundaries in one Tempo trace and the same trace via Grafana datasource. Prometheus, Grafana and financial smoke also passed.
+- 664e7f4 — fixed k6 1000-payment workload, isolated Compose runner, exact cross-database identity/ledger/outbox checks and ten repeated requests. 07f0e02 — Load CI and JSON artifacts. Load acceptance pending; no measured results yet. See [load testing](../architecture/load-testing.md).
 
 - Observability Infrastructure CI #10 (49814981076, job 153481734298) completed success. Fetched logs confirmed dedicated credentials, actual Prometheus scrapes, payment/ledger/outbox and JVM/HTTP/JDBC metrics, authenticated Grafana API, 16-panel dashboard and datasource query. E2E #28 and Kubernetes #9 also completed success.
 - c8d4754 — optional OpenTelemetry SDK, W3C traceparent columns in both outboxes, explicit ingress/producer/consumer spans and Kafka headers. 866b82f — local Collector/Tempo/Grafana overlay. ca356e4 — CI actual five-span parent chain and Grafana datasource acceptance. b15f739 — initialize Tempo data volume for UID 10001. Tracing implemented; backend build and baseline E2E/Kubernetes passed; full tracing acceptance remains pending after provisioning fix. See [tracing](../architecture/tracing.md).
@@ -217,13 +220,9 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-Tracing follow-up: Backend CI #34, E2E #30 and Kubernetes #12 passed. Infrastructure #11 and #12 failed before tracing acceptance: Tempo volume permission error in #11 (fixed by b15f739, Tempo started in #12), and Grafana nested bind mount under read-only provisioning directory in both. aa081c1 replaces the provisioning directory as a single read-only mount, retaining both datasources and the dashboard provider. Check the new Infrastructure run and actual five-span acceptance logs before proceeding to k6. No local execution performed.
-
-First inspect latest Backend/E2E/Kubernetes and Infrastructure CI runs for the tracing commits. Verify actual connected spans and Grafana Tempo query in logs; fix any failure before advancing to k6 1000-payment load. No local Maven/Docker execution in this chat. Jenkins remains deferred; no hosting commitment.
-
-1. (Superseded; observability verified.) Inspect Infrastructure CI #10 (49814981076) for 0d47796ad7196c71415864f9fe419ac491916c12 and latest E2E/Kubernetes/Backend/Frontend runs. Confirm two authenticated scrape targets, exact financial counts/ledger/reconciliation, JVM/HTTP histogram/JDBC and Grafana datasource/dashboard PASS lines. Fix actual failures before advancing. Next implement OpenTelemetry tracing across HTTP/Kafka with bounded local exporter/collector and verified actual traces, then k6 1000-payment load and low-resource deployment experiments. Jenkins local execution deferred by owner, Sonar baseline verified. Hosting undecided; no paid resources until measured capacity/budget.
-2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
-3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
+1. Inspect Load CI and its actual PASS log and measured JSON; fix any failure before advancing to low-resource deployment experiments. No local Maven/Docker/k6 execution in this chat.
+2. Measure the baseline stack under representative 2 GB and 4 GB constraints before selecting hosting; no paid resources without owner approval. Jenkins local execution deferred; Sonar baseline verified, new-code enforcement and browser execution still pending.
+3. Complete final validation, study/deployment documentation and public deployment hardening. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls. Maintain granular commits and checkpoint.
 
 ## Roadmap
 
@@ -260,8 +259,9 @@ First inspect latest Backend/E2E/Kubernetes and Infrastructure CI runs for the t
 - [x] Kubernetes scale-out and pod recovery (CI #4 passed)
 - [ ] Jenkins (implemented; owner will verify locally after completion)
 - [x] Prometheus and Grafana (Infrastructure CI #10 verified)
-- [ ] OpenTelemetry distributed tracing (implemented; CI acceptance pending)
-- [ ] Reproducible load tests, final validation and deployment docs
+- [x] OpenTelemetry distributed tracing (Infrastructure CI #13 verified)
+- [ ] Reproducible k6 load test (implemented; Load CI pending)
+- [ ] Low-resource deployment, final validation and deployment docs
 
 Public hosting, budget and deployment environment undecided. Never commit secrets or real financial data. Follow AGENTS.md.
 

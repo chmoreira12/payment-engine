@@ -320,3 +320,8 @@ Backend CI builds and tests each service independently. End-to-End CI builds bot
 ## Optional distributed tracing
 
 The local [tracing overlay](docs/architecture/tracing.md) adds OpenTelemetry SDK, Collector and Tempo to the existing observability stack. It persists W3C trace context across both durable outboxes and propagates it through Kafka headers without changing the v1 JSON event contract. Follow the linked local setup and inspect CI acceptance before claiming verified end-to-end traces.
+
+
+## Fixed k6 load test
+
+See [reproducible load testing](docs/architecture/load-testing.md) for the isolated 1000-payment scenario, measured HTTP and completion metrics, and financial acceptance. Use only a disposable local Linux environment or Load CI.
