@@ -1,6 +1,7 @@
 package io.paymentengine.processor;
 
 import org.junit.jupiter.api.Test;
+import io.paymentengine.processor.reconciliation.LedgerReconciliationService;
 import io.paymentengine.processor.application.TransactionProcessingService;
 import io.paymentengine.processor.domain.PaymentInstruction;
 import io.paymentengine.processor.domain.ProcessingResult;
@@ -271,6 +272,45 @@ class TransactionProcessorApplicationTest {
         assertThat(count("SELECT count(*) FROM outcome_outbox WHERE payment_id = ?", payment.paymentId())).isZero();
         assertThat(processor.process(payment).status()).isEqualTo(ProcessingResult.Status.COMPLETED);
         assertThat(balance(accounts.source())).isEqualByComparingTo("900.00");
+    }
+
+    @Autowired
+    private LedgerReconciliationService reconciliation;
+
+    @Test
+    void reconcilesLedgerAndDetectsBalanceDriftWithoutRepairingIt() {
+        var accounts = seed("1000.00");
+        processor.process(instruction(accounts, "50.00"));
+        var healthy = reconciliation.inspect();
+        assertThat(healthy.consistent()).isTrue();
+        assertThat(healthy.balanceMismatchCount()).isZero();
+        assertThat(healthy.inconsistentPaymentCount()).isZero();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.update("UPDATE accounts SET balance = balance + 1 WHERE id = ?", accounts.source());
+            var drift = reconciliation.inspect();
+            assertThat(drift.consistent()).isFalse();
+            assertThat(drift.balanceMismatchCount()).isEqualTo(1);
+            assertThat(balance(accounts.source())).isEqualByComparingTo("951.00");
+            status.setRollbackOnly();
+        });
+        assertThat(reconciliation.inspect().consistent()).isTrue();
+    }
+
+    @Test
+    void reconciliationDetectsMissingOutcomeWithoutChangingFinancialState() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "10.00");
+        processor.process(payment);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.update("DELETE FROM outcome_outbox WHERE payment_id = ?", payment.paymentId());
+            var result = reconciliation.inspect();
+            assertThat(result.consistent()).isFalse();
+            assertThat(result.inconsistentPaymentCount()).isEqualTo(1);
+            assertThat(balance(accounts.source())).isEqualByComparingTo("990.00");
+            status.setRollbackOnly();
+        });
+        assertThat(reconciliation.inspect().consistent()).isTrue();
     }
 
     @LocalServerPort
