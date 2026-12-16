@@ -1,0 +1,14 @@
+# Optional single-host demo boundary. Still loopback HTTP; TLS ingress is external.
+services:
+  payments-db:
+    ports: !reset []
+  ledger-db:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  payment-service:
+    environment:
+      ENGINEERING_LAB_ENABLED: "false"
+  console:
+    volumes:
+      - ./infrastructure/deployment/nginx-hardened.conf:/etc/nginx/nginx.conf:ro
