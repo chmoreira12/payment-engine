@@ -67,3 +67,7 @@ processor:
 paymentengine:
   metrics:
     enabled: ${METRICS_ENABLED:false}
+
+  tracing:
+    enabled: ${TRACING_ENABLED:false}
+    endpoint: ${TRACING_ENDPOINT:http://localhost:4318/v1/traces}
