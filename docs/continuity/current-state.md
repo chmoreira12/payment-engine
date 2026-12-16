@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: e7c3f5375e24c8753f5870c43090f4db53a2dc5c
+Latest implementation/test commit: 6a7871789a4acf53eff5d2ef06f413916f7c9062
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -39,6 +39,10 @@ Small but technically substantial financial payment engine for the owner's Java 
 - a1db522d2095cc496936b324f7f7411d9357f028 — customer account list/detail, debit/credit statements, bounded pagination, V4 ledger journal indexes and tests.
 - e7c3f5375e24c8753f5870c43090f4db53a2dc5c — HTTP E2E read API acceptance checks against final balances and all seven prior payments.
 
+- 54d35039f5423097085a33325c81ac1adccce4d7 — request outbox metadata list/detail, scoped filters and V6 history index, integration test.
+- 1b382cab910ada0c9c26491a1b0a71d792966886 — processor outcome outbox metadata list/detail with same contract and V5 history index, integration test.
+- 6a7871789a4acf53eff5d2ef06f413916f7c9062 — E2E event metadata correlation, publication state, retry history, pagination and detail acceptance.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. No auth yet; both services and broker ports loopback-bound in local demo.
@@ -51,7 +55,8 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Ledger reconciliation uses one SQL statement/MVCC snapshot, signed journal sum per account, debit/credit totals and processed-payment/journal/outbox consistency. It detects drift but does not repair data. Payment summary counts stale intents older than 60s, unpublished and previously failed unpublished events and oldest pending age; independent DB snapshots, not a cross-service reconciliation guarantee. Endpoints are local-only until auth. SQL aggregates scan local demo data; do not claim scalable production monitoring.
 - Processor per-payment GET exposes a durable single-database snapshot including instruction, result and outcome publication metadata. Missing record is HTTP 404 (not observed), not a rejection. Compare against Payment Service GET manually. No synchronous service dependency, shared DB, automated cross-service comparison or replay.
 - CommitWindowHarness lives in processor src/test/java outside the production component-scan package; E2E extracts dependencies from the built JAR and uses target/classes plus target/test-classes. It disables the normal request listener and delegates to it from a test listener with the same consumer group. Crash-mode disables outcome relay; restart observes identical Kafka topic/partition/offset. No new production fault mechanism. Ledger DB test waits for DLT, verifies original event and durable absence of a financial effect, then replays it with original key/identity only inside the isolated CI.
-- Read APIs: payment history scoped by callerScope, JPA Specifications and indexed sort; ledger account list/detail and statements use only the processor database, customer accounts only, decimal strings. Zero-based offset pages max index 10000 and max size 100; date from inclusive/to exclusive; stable timestamp/UUID sort. History includes totals; accounts/statements use size+1 and hasNext. Separate page requests may shift under concurrent writes. No authentication yet; local only. Event listing is still pending.
+- Read APIs: payment history scoped by callerScope, JPA Specifications and indexed sort; ledger account list/detail and statements use only the processor database, customer accounts only, decimal strings. Zero-based offset pages max index 10000 and max size 100; date from inclusive/to exclusive; stable timestamp/UUID sort. History includes totals; accounts/statements use size+1 and hasNext. Separate page requests may shift under concurrent writes. No authentication yet; local only. Event metadata listing and detail implemented on both services; see validation below.
+- Event Monitor read API: GET /api/v1/operations/outbox and /{eventId} on both ports. Payment requests scoped by caller; processor outcomes are local operations-wide data. Optional paymentId/state/date filters, bounded offset pagination. PENDING/RETRY_PENDING/PUBLISHED are publication metadata, not financial or Kafka delivery status. Failure count survives publication; next attempt null when published. No payloads, DLT records, direct Kafka browsing or mutation. Independent snapshots; correlate by payment ID. Authorization pending.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -67,20 +72,21 @@ Small but technically substantial financial payment engine for the owner's Java 
 - E2E #3 (49689171900), #4 (49689228473), #5 (49689268100), Backend #18 (49689228492) and #19 (49689268036) all completed successfully. #19 logs: 11 payment + 12 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. #5 logs explicitly confirm actual Kafka outage preserved the pending payment/unpublished event and restart recovered original event and settled once.
 - E2E #6 (49689778783), #7 (49689801892), #8 (49689866600) and Backend #20 (49689866537) completed successfully. #20 logs: 11 payment + 13 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. #8 logs explicitly confirm processor JVM restart consumes queued payment once, and payments DB outage permits safe same-key retry after recovery.
 - Backend CI #21 (49691027932), E2E #9 (49691026040) and E2E #10 (49691061444) completed successfully. Backend logs: 11 payment + 13 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. E2E #10 logs confirm halt after real ledger commit before listener return, identical topic/partition/offset redelivery without duplicate posting, actual ledger DB outage with original request quarantined, and controlled original DLT event replay settling once.
-- Payment history: End-to-End CI #11, run 49692185092: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49692185092); Backend CI #22, run 49692185060: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49692185060)
-- Ledger queries: End-to-End CI #12, run 49692248612: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49692248612); Backend CI #23, run 49692248516: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49692248516)
-- Read API acceptance: End-to-End CI #13, run 49692292517: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49692292517)
-- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. New read API tests await CI unless evidence above says otherwise; no coverage percentage or load metrics measured.
+- Backend #22 (49692185060), #23 (49692248516), E2E #11 (49692185092), #12 (49692248612), #13 (49692292517) completed successfully. Backend #23: 12 payment + 14 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. E2E #13 logs confirm HTTP history pagination, filters, customer balances, statements and reconciliation along with resilience scenarios.
+- Request outbox metadata: End-to-End CI #14, run 49693440184: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49693440184); Backend CI #24, run 49693440358: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49693440358)
+- Outcome outbox metadata: Backend CI #25, run 49693484575: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49693484575); End-to-End CI #15, run 49693484609: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49693484609)
+- Event Monitor HTTP acceptance: End-to-End CI #16, run 49693512990: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49693512990)
+- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. New outbox metadata tests await CI unless evidence above says otherwise; no coverage percentage or load metrics measured.
 
 ## Running
 
-README has exact commands. Copy .env.example to .env and set distinct local passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init (including existing installations). Export .env and run both Maven spring-boot:run commands in separate terminals. New POST returns 202; poll GET Location for eventual terminal status. Seed A BRL 1000, B zero, persistent volumes retain changes. Do not reset them unintentionally. End-to-end suite is for disposable stacks only; run_suite.py owns JVMs, stops/restarts Kafka, processor, payments-db and ledger-db, and uses a test-only launcher for the commit window. Local GET /api/v1/operations/ledger/reconciliation on 8082 and /api/v1/operations/payments/summary on 8081 provide read-only diagnostics. GET /api/v1/operations/ledger/payments/{paymentId} on 8082 provides authoritative per-payment state. New GET /api/v1/payments history (8081), GET /api/v1/accounts, /{id}, /{id}/statement (8082) as documented in README.
+README has exact commands. Copy .env.example to .env and set distinct local passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init (including existing installations). Export .env and run both Maven spring-boot:run commands in separate terminals. New POST returns 202; poll GET Location for eventual terminal status. Seed A BRL 1000, B zero, persistent volumes retain changes. Do not reset them unintentionally. End-to-end suite is for disposable stacks only; run_suite.py owns JVMs, stops/restarts Kafka, processor, payments-db and ledger-db, and uses a test-only launcher for the commit window. Local GET /api/v1/operations/ledger/reconciliation on 8082 and /api/v1/operations/payments/summary on 8081 provide read-only diagnostics. GET /api/v1/operations/ledger/payments/{paymentId} on 8082 provides authoritative per-payment state. New GET /api/v1/payments history (8081), GET /api/v1/accounts, /{id}, /{id}/statement (8082) as documented in README. Both services now expose GET /api/v1/operations/outbox and /{eventId}.
 
 ## Next concrete action
 
-1. Inspect Backend and E2E runs for e43e3a7143b4baadb5edc885a098e1b9ca39ef68, a1db522d2095cc496936b324f7f7411d9357f028, e7c3f5375e24c8753f5870c43090f4db53a2dc5c; fix actual failures in scoped commits. Verify HTTP read API acceptance.
-2. Add bounded event/outbox query APIs for Event Monitor (metadata, correlation, publication state), then Spring Security and Angular operations console. No direct cross-database access or public fault controls. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work.
-3. Build Angular dashboard and bounded Engineering Lab after read APIs/security, preserving real backend data and measured results.
+1. Inspect Backend and E2E runs for 54d35039f5423097085a33325c81ac1adccce4d7, 1b382cab910ada0c9c26491a1b0a71d792966886, 6a7871789a4acf53eff5d2ef06f413916f7c9062; fix actual failures in scoped commits. Verify event metadata acceptance.
+2. Implement Spring Security before exposing the operations console: choose explicit demo authentication and roles, protect both APIs, preserve caller-scoped idempotency/history, allow minimal health endpoints, configure tests and CI without committed credentials. Document threat model and deployment limits.
+3. Build Angular dashboard, Event Monitor and bounded Engineering Lab after security. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 4. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
 ## Roadmap
@@ -95,8 +101,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Processor JVM and payment DB outage recovery, per-payment lookup (CI passed)
 - [x] Precisely timed commit/ack crash, ledger DB outage and test-only original-event replay (E2E passed)
 - [ ] Authorized operational replay and automated cross-service reconciliation
-- [ ] Payment history, accounts and statements (implemented; CI status above)
-- [ ] Event metadata APIs, security, Angular dashboard and Engineering Lab
+- [x] Payment history, accounts and statements (CI passed)
+- [ ] Event metadata APIs (implemented; CI status above)
+- [ ] Security, Angular dashboard and Engineering Lab
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
@@ -113,3 +120,5 @@ Public hosting, budget and deployment environment undecided. Never commit secret
 - [Relay design](../architecture/outbox-relay.md)
 - [Kafka flow](../architecture/kafka-payment-flow.md)
 - [Reconciliation and recovery](../architecture/reconciliation-and-recovery.md)
+- [Read APIs](../architecture/read-apis.md)
+- [Event Monitor](../architecture/event-monitor.md)

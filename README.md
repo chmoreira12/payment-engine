@@ -187,6 +187,19 @@ curl -fsS 'http://127.0.0.1:8082/api/v1/accounts/44d56a27-c613-448d-8b31-95e4545
 
 Payment history retains the fixed local-demo scope and uses JPA Specifications. Ledger queries access only the ledger database and use indexed SQL and a repeatable-read transaction for multi-query statements. Pagination is offset-based, not a snapshot across multiple HTTP requests; concurrent inserts may shift page boundaries. These read APIs are not authenticated yet. Never expose them publicly. See [read API design](docs/architecture/read-apis.md).
 
+## Event Monitor read APIs (local demo)
+
+Both services expose GET /api/v1/operations/outbox and GET /api/v1/operations/outbox/{eventId}. Payment Service on 8081 returns request events in the fixed local-demo caller scope; Transaction Processor on 8082 returns outcome events from its own database. Optional list filters: paymentId, state, from, to, page, size. Pagination is zero-based, size 1–100 (default 20), maximum page index 10000, ordered by createdAt and eventId descending. Dates use inclusive from and exclusive to. Responses contain items/page/size/hasNext. Detail returns 404 for missing or out-of-scope event.
+
+Publication states: PENDING (unpublished, no recorded failure), RETRY_PENDING (unpublished, prior recorded failure), PUBLISHED (broker acknowledgement recorded in the outbox). failureCount remains visible after successful publication; nextAttemptAt is null for published events. PUBLISHED is not proof of consumer processing. Event IDs, payment IDs, type, topic, key and timestamps are metadata; raw payloads and DLT records are not exposed. Correlate both services by paymentId, not eventId.
+
+```sh
+curl -fsS 'http://127.0.0.1:8081/api/v1/operations/outbox?state=PUBLISHED'
+curl -fsS 'http://127.0.0.1:8082/api/v1/operations/outbox?state=RETRY_PENDING'
+```
+
+Read-only local endpoints. No automatic replay, Kafka browsing, offset mutation or repair. Authorization is the next milestone; do not expose the APIs publicly. See [event monitor design](docs/architecture/event-monitor.md).
+
 ## Continuous integration
 
 JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
