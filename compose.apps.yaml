@@ -1,0 +1,71 @@
+# Optional application overlay. Use with compose.yaml.
+services:
+  payment-service:
+    build:
+      context: ./services/payment-service
+    image: payment-engine/payment-service:local
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:postgresql://payments-db:5432/payments
+      DB_USERNAME: payment_app
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Set PAYMENTS_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY}
+      DEMO_OPERATOR_PASSWORD: ${DEMO_OPERATOR_PASSWORD:?Set DEMO_OPERATOR_PASSWORD}
+      DEMO_PAYMENT_PASSWORD: ${DEMO_PAYMENT_PASSWORD:?Set DEMO_PAYMENT_PASSWORD}
+      ENGINEERING_LAB_ENABLED: ${ENGINEERING_LAB_ENABLED:-false}
+    depends_on:
+      payments-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  transaction-processor:
+    build:
+      context: ./services/transaction-processor
+    image: payment-engine/transaction-processor:local
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8082"
+      DB_URL: jdbc:postgresql://ledger-db:5432/ledger
+      DB_USERNAME: ledger_app
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD:?Set LEDGER_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  console:
+    build:
+      context: ./frontend
+    image: payment-engine/operations-console:local
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      payment-service:
+        condition: service_healthy
+      transaction-processor:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
