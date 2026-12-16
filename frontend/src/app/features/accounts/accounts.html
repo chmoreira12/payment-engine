@@ -1,0 +1,52 @@
+<section class="page">
+  <header class="heading"><div><p class="eyebrow">OPERATIONS / FINANCIAL LEDGER</p><h1>Accounts &amp; ledger</h1><p class="muted">Authoritative customer balances and immutable journal entries from the Transaction Processor.</p></div><button type="button" (click)="refresh()" [disabled]="accountsBusy() || detailBusy() || statementBusy()">↻ Refresh data</button></header>
+  <div class="split">
+    <section class="panel">
+      <h2>Customer accounts</h2><p class="muted">Fictional accounts only · Internal clearing accounts excluded.</p>
+      @if (accountsBusy()) { <p role="status" class="muted">Loading accounts…</p> }
+      @if (accountsError()) { <p role="alert" class="error">{{ accountsError() }}</p> }
+      @if (accounts(); as page) {
+        @for (account of page.items; track account.id) {
+          <button class="account" type="button" [class.selected]="selectedId() === account.id" [attr.aria-pressed]="selectedId() === account.id" (click)="select(account.id)">
+            <span class="account-icon" aria-hidden="true">▤</span><span class="account-name"><strong>{{ account.name }}</strong><small>{{ account.active ? 'Active' : 'Inactive' }} · {{ account.currency }}</small></span><strong class="amount">{{ money(account.balance) }}</strong>
+          </button>
+        } @empty { <p class="muted">No customer accounts on this page.</p> }
+        <div class="heading pagination"><span class="muted">Page {{ page.page + 1 }}</span><div class="actions"><button type="button" [disabled]="page.page === 0" (click)="loadAccounts(page.page - 1)">Previous</button><button type="button" [disabled]="!page.hasNext || page.page >= 10000" (click)="loadAccounts(page.page + 1)">Next</button></div></div>
+      }
+    </section>
+    <section class="panel">
+      <h2>Account snapshot</h2>
+      @if (selectedId(); as id) {
+        <p class="identifier">{{ id }}</p>
+        @if (detailBusy()) { <p role="status" class="muted">Reading balance…</p> }
+        @if (detailError()) { <p role="alert" class="error">{{ detailError() }}</p> }
+        @if (detail(); as account) {
+          <div class="balance"><span class="muted">Ledger balance</span><strong>{{ money(account.balance) }}</strong><span>{{ account.name }} · {{ account.currency }} · {{ account.active ? 'Active' : 'Inactive' }}</span></div>
+        }
+        <p class="muted">Balance and statement are independent reads, not a shared point-in-time snapshot.</p>
+      } @else { <p class="muted">Select a customer account to inspect its balance and journal.</p> }
+    </section>
+  </div>
+  <section class="panel">
+    <div class="heading"><h2>Journal statement</h2><span class="muted">Read-only · Latest entries first</span></div>
+    @if (selectedId()) {
+      <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
+        <label>Direction<select formControlName="direction"><option value="">All</option><option value="DEBIT">Debit</option><option value="CREDIT">Credit</option></select></label>
+        <label>From (UTC)<input type="date" formControlName="from"></label><label>To (exclusive UTC)<input type="date" formControlName="to"></label>
+        <button type="submit" [disabled]="statementBusy()">Apply filters</button>
+      </form>
+      @if (filterError()) { <p role="alert" class="error">{{ filterError() }}</p> }
+      @if (statementBusy()) { <p role="status" class="muted">Loading journal entries…</p> }
+      @if (statementError()) { <p role="alert" class="error">{{ statementError() }}</p> }
+      @if (statement(); as page) {
+        <div class="table-scroll"><table><thead><tr><th scope="col">Created</th><th scope="col">Entry</th><th scope="col">Amount</th><th scope="col">Journal / payment</th><th scope="col">Counterparty</th></tr></thead><tbody>
+          @for (entry of page.items; track entry.journalId) {
+            <tr><td>{{ entry.createdAt | date:'medium' }}</td><td><span class="direction" [attr.data-direction]="entry.direction">{{ entry.direction }}</span><small>{{ entry.kind === 'OPENING' ? 'Opening posting' : 'Payment' }}</small></td><td class="amount" [class.credit]="entry.direction === 'CREDIT'">{{ entry.direction === 'CREDIT' ? '+' : '−' }} {{ money(entry.amount) }}</td><td class="identifier">{{ entry.journalId }}<small>{{ entry.paymentId ?? 'No payment ID (opening)' }}</small></td><td class="identifier">{{ entry.counterpartyAccountId }}</td></tr>
+          } @empty { <tr><td colspan="5" class="muted">No journal entries match the filters.</td></tr> }
+        </tbody></table></div>
+        <div class="heading pagination"><span class="muted">Page {{ page.page + 1 }}</span><div class="actions"><button type="button" [disabled]="page.page === 0" (click)="loadStatement(page.page - 1)">Previous</button><button type="button" [disabled]="!page.hasNext || page.page >= 10000" (click)="loadStatement(page.page + 1)">Next</button></div></div>
+      }
+      <p class="muted">Rejected payments do not create journal entries. Opening credits may reference an internal clearing account. The filtered statement is not a running balance.</p>
+    } @else { <p class="muted">Select an account to read its journal.</p> }
+  </section>
+</section>
