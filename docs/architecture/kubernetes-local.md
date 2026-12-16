@@ -1,0 +1,44 @@
+# Local Kubernetes deployment
+
+Status: implemented; check current-state.md for actual execution evidence.
+
+## Decision and scope
+
+Use a fresh, dedicated single-node kind cluster for the portfolio. Keep Compose and host development modes unchanged. Use kind v0.33.0 with Kubernetes v1.35.8 node image pinned by digest from the [official release](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0). No registry publication, cloud credentials, public Ingress, autoscaling or production availability guarantee. Docker Engine, compatible kubectl and Python 3 are required.
+
+The namespace is payment-engine. The script explicitly targets context kind-payment-engine and refuses an existing namespace. Do not reuse or destroy a persistent namespace for a demo. Build the three existing application images locally, load them into kind with the commands in README; application imagePullPolicy Never is intentional for this profile. For a new image revision, rebuild, import and explicitly roll out a Deployment in the dedicated environment; do not assume a mutable :local tag updates running pods.
+
+## Workloads
+
+| Workload | Controller | Replicas | Storage | Internal Service |
+| --- | --- | ---: | --- | --- |
+| Payments DB | StatefulSet | 1 | 1Gi PVC | payments-db:5432 |
+| Ledger DB | StatefulSet | 1 | 1Gi PVC | ledger-db:5432 |
+| Kafka KRaft | StatefulSet | 1 | 2Gi PVC | kafka:29092 |
+| Topic initializer | Job | 1 completion | None | Kafka client |
+| Payment Service | Deployment | 1 | /tmp emptyDir | payment-service:8081 |
+| Transaction Processor | Deployment | 1 | /tmp emptyDir | transaction-processor:8082 |
+| Operations Console | Deployment | 1 | /tmp emptyDir | console:8080 |
+
+Default storage class must support dynamic ReadWriteOnce provisioning. The two PostgreSQL instances own separate databases and credentials. Kafka runs one combined broker/controller; kafka-0.kafka is stable controller DNS, internal broker listener uses kafka:29092, auto-create disabled, four topics explicitly created with three partitions and replication factor one. This does not demonstrate broker HA. The Job runs after infrastructure readiness, then application rollouts occur. Nginx retains the validated same-origin paths and targets stable application Service DNS, not pod IPs. Only access through kubectl port-forward on loopback; no host-facing application/database/broker Services.
+
+## Configuration and security
+
+Source the trusted, generated local .env per README. create-secrets.py emits a Kubernetes List directly into kubectl create; do not save its output or print secret values. Four Opaque Secrets isolate payment/ledger DB passwords and signing/login vs public verification credentials. The payment service receives only payment DB and payment auth; processor receives only ledger DB and verification key; console receives none. Kubernetes Secret base64 is not encryption; cluster administrator access can expose values. A ConfigMap provides nonsecret runtime configuration; Lab disabled by default. Changing a ConfigMap/Secret environment value requires a deliberate rollout. No production secret manager or network policy.
+
+Application pods run non-root, drop all capabilities, use RuntimeDefault seccomp, disallow privilege escalation, do not mount service account tokens, and use read-only root filesystems with writable /tmp. The StatefulSets retain image-specific startup requirements, their own resource limits and persistent storage. Startup probes protect slow startup; readiness gates HTTP routing, liveness detects a nonresponsive process. Default Spring probes do not establish all dependency health; console health is Nginx-only. Requests/limits are initial demo settings, not tuned production capacity. RollingUpdate maxSurge 1/maxUnavailable 0 is a configuration, not proof of zero downtime.
+
+## Inspection and cleanup
+
+```sh
+kubectl --context kind-payment-engine -n payment-engine get pods,svc,pvc,jobs
+kubectl --context kind-payment-engine -n payment-engine rollout status deployment/payment-service
+kubectl --context kind-payment-engine -n payment-engine rollout status deployment/transaction-processor
+kubectl --context kind-payment-engine -n payment-engine port-forward --address 127.0.0.1 service/console 8080:8080
+```
+
+Stop port-forward with Ctrl+C. Do not delete PVCs to rerun experiments. The kind cluster's local disk is not a backup; deleting the dedicated cluster destroys its data. Only for a confirmed disposable cluster, after inspection, use kind delete cluster --name payment-engine. The deployment script does not automatically perform cleanup or reset an existing namespace.
+
+## Validation
+
+Kubernetes CI verifies the pinned kind binary checksum, builds existing images, creates an isolated cluster, imports images, applies the namespace/Secrets/StatefulSets, waits for rollouts and topic Job, deploys applications, verifies non-root application UIDs and three bound PVCs, then runs tests/containers/smoke.py via the loopback console Service. The smoke verifies static assets, deep links, health endpoints, authentication, idempotent payment and Location, authoritative ledger, exact balances and reconciliation. CI destroys only its own disposable cluster. HTTP smoke is not a browser test. Scale-out, pod replacement and persistence under restart require additional explicit acceptance tests. See actual CI evidence in the checkpoint before marking the milestone verified.

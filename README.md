@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack container configuration implemented, with validation status in the checkpoint. Kubernetes and production-like deployment remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment implemented, with validation status in the checkpoint. Production-like deployment remains pending.
 
 ## Purpose
 
@@ -38,6 +38,24 @@ See [architecture](docs/architecture/overview.md), [business rules](docs/busines
 Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/continuity/current-state.md). Inspect the live branch, recent commits and validation evidence before resuming work. Update the checkpoint after each meaningful implementation batch.
 
 ## Running the project
+
+### Local Kubernetes (kind, optional)
+
+Use a fresh dedicated local cluster, not an existing or production cluster. Install Docker, kubectl compatible with Kubernetes 1.35, kind v0.33.0 and Python 3. Generate local-only credentials using the next sections; do not reuse persistent Compose data or overwrite existing credentials. From the repository root:
+
+```sh
+# Export a trusted .env containing the generated local credentials.
+set -a
+. ./.env
+set +a
+docker compose -f compose.yaml -f compose.apps.yaml build
+kind create cluster --name payment-engine --config infrastructure/kubernetes/local/kind.yaml --wait 180s
+kind load docker-image --name payment-engine payment-engine/payment-service:local payment-engine/transaction-processor:local payment-engine/operations-console:local
+bash infrastructure/kubernetes/local/deploy.sh
+kubectl --context kind-payment-engine -n payment-engine port-forward --address 127.0.0.1 service/console 8080:8080
+```
+
+Open http://127.0.0.1:8080. Do not run the Compose console on the same port. The deployment script targets only the named kind context and refuses to reuse an existing namespace. It creates service-specific Secrets from the exported environment without storing their contents in the repository. Kafka and the two databases use separate persistent volume claims and StatefulSets; the three application Deployments use local images and ClusterIP Services. Engineering Lab defaults to disabled. This is a local single-node demonstration, not a production cluster. See [Kubernetes deployment](docs/architecture/kubernetes-local.md) for inspection, persistence and cleanup instructions. Kubernetes CI builds images, creates a disposable cluster, deploys the manifests and runs the same-origin HTTP smoke test; see the checkpoint for actual evidence.
 
 ### Full-stack Docker Compose (optional)
 

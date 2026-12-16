@@ -1,6 +1,6 @@
 # Container deployment — local development decision
 
-Status: implemented; actual build and runtime verification is recorded in the development checkpoint.
+Status: verified in Infrastructure CI #4 and #5 (actual application-image build and HTTP smoke) and End-to-End CI #25. Browser JavaScript execution remains pending. See the development checkpoint.
 
 ## Decision
 
