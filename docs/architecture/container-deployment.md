@@ -1,6 +1,6 @@
 # Container deployment — local development decision
 
-Status: verified in Infrastructure CI #4 and #5 (actual application-image build and HTTP smoke) and End-to-End CI #25. Browser JavaScript execution remains pending. See the development checkpoint.
+Status: verified in Infrastructure CI #4 and #5 (actual application-image build and HTTP smoke) and End-to-End CI #25. Chromium browser execution passed in Infrastructure CI #16 and #18. See the development checkpoint.
 
 ## Decision
 
@@ -29,10 +29,10 @@ Nginx serves Angular static assets and SPA deep links; missing JS/CSS returns 40
 
 ## Runtime boundaries
 
-Java runtime UID/GID 10001, Nginx UID/GID 101; application root filesystems read-only with writable /tmp tmpfs, capabilities dropped and no-new-privileges. Build contexts allowlist source/build inputs. Secrets come from local .env at runtime only. Processor receives public JWT key and ledger DB password, not private signing key or demo login passwords. Console receives neither. The existing base infrastructure and application containers share the local Compose network; this is not production network isolation. The local demo uses plaintext and environment variables visible to authorized Docker administrators. TLS, external secret management, least-privilege DB grants, broker ACLs, image scanning and deployment hardening are not implemented. ENGINEERING_LAB_ENABLED remains false by default; no public fault controls.
+Java runtime UID/GID 10001, Nginx UID/GID 101; application root filesystems read-only with writable /tmp tmpfs, capabilities dropped and no-new-privileges. Build contexts allowlist source/build inputs. Secrets come from local .env at runtime only. Processor receives public JWT key and ledger DB password, not private signing key or demo login passwords. Console receives neither. The existing base infrastructure and application containers share the local Compose network; this is not production network isolation. The local demo uses plaintext and environment variables visible to authorized Docker administrators. Optional hardened loopback gateway is verified; TLS, external secret management, least-privilege DB grants, broker ACLs and image scanning remain outstanding. ENGINEERING_LAB_ENABLED remains false by default; no public fault controls.
 
 Stop with docker compose -f compose.yaml -f compose.apps.yaml down. Do not add -v unless intentionally deleting a confirmed disposable environment. Use a separate project/ports for another isolated stack.
 
 ## Validation
 
-Infrastructure CI retains its infrastructure-only smoke job and adds application-images on a separate disposable runner. Generate fresh credentials, build all three images, start the complete stack, check runtime UIDs, verify actual static JavaScript, SPA deep link, missing asset, readiness, unauthorized requests, JWT token exchange, proxied Location, duplicate idempotency key, eventual completed payment, exact balances and ledger reconciliation. Smoke uses Python HTTP, not browser JavaScript execution. No browser acceptance or production capacity claim. Cleanup removes only that CI runner's disposable volumes. See current-state.md for actual CI results.
+Infrastructure CI retains its infrastructure-only smoke job and adds application-images on a separate disposable runner. Generate fresh credentials, build all three images, start the complete stack, check runtime UIDs, verify actual static JavaScript, SPA deep link, missing asset, readiness, unauthorized requests, JWT token exchange, proxied Location, duplicate idempotency key, eventual completed payment, exact balances and ledger reconciliation. Smoke uses Python HTTP, not browser JavaScript execution. Separate Chromium acceptance and optional hardened gateway acceptance passed in Infrastructure CI #18; no production capacity claim. Cleanup removes only that CI runner's disposable volumes. See current-state.md for actual CI results.

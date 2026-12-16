@@ -8,7 +8,7 @@ This is an evidence checklist, not a production certification. No hosting, domai
 - Infrastructure #13 passed actual protected metrics, connected tracing and Grafana queries.
 - Load #4 passed all default profiles. Load #5 and #6 together verified both tuned profiles; #6 compact/default failed before workload due to Maven Central HTTP 429. Shared-image Load CI #7 passed all five cases; see resource-profiles.md for actual measurements.
 - SonarQube #1 established initial coverage/duplication baseline; new-code gate enforcement remains unverified.
-- Frontend component tests and container static asset/API smoke are verified; real-browser acceptance implemented in tests/containers/browser.py; Infrastructure CI #15 passed smoke, metrics and tracing but failed before browser execution because Playwright 1.51.0 does not support ubuntu26.04-x64. dcf74f5 pins the application-images job to ubuntu-24.04; revalidation pending. Jenkins runtime verification remains deferred to owner.
+- Frontend component tests, actual Chromium and hardened gateway acceptance passed (Infrastructure CI #18). Jenkins runtime verification remains owner-deferred.
 
 ## Before public deployment
 
@@ -23,7 +23,13 @@ Keep a release decision record with evidence and outstanding limitations. Do not
 
 ## Browser acceptance implementation
 
-Infrastructure CI runs pinned Python Playwright 1.51.0 with Chromium after the existing disposable smoke, metrics and trace checks. It starts at a protected deep link, logs in through the UI, verifies the dashboard reconciliation, submits BRL 7.00 through Angular, verifies the actual HTTP 202, terminal projection, history and both account statements (following smoke.py's BRL 5.00 transfer, expected balances 988.00 and 12.00), then signs out and checks the guarded route. Uncaught page errors fail the test. Desktop viewport only; responsive visual review and public access policy still pending. No credentials or browser traces are persisted. This is implemented, not yet verified.
+Infrastructure CI runs pinned Python Playwright 1.51.0 with Chromium after the existing disposable smoke, metrics and trace checks. It starts at a protected deep link, logs in through the UI, verifies the dashboard reconciliation, submits BRL 7.00 through Angular, verifies the actual HTTP 202, terminal projection, history and both account statements (following smoke.py's BRL 5.00 transfer, expected balances 988.00 and 12.00), then signs out and checks the guarded route. Uncaught page errors fail the test. Desktop viewport only; responsive visual review and public access policy still pending. No credentials or browser traces are persisted. Verified in Infrastructure CI #16 and #18.
 
 
-Infrastructure CI #16 (49878193564, job 153706358170) passed actual Chromium login, protected routes, submission, terminal projection, debit/credit statements, balances, reconciliation and logout. The hardened gateway overlay and additional browser/security acceptance are implemented; new CI pending. TLS ingress, access policy and actual host remain undecided.
+Infrastructure CI #16 (49878193564, job 153706358170) passed actual Chromium login, protected routes, submission, terminal projection, debit/credit statements, balances, reconciliation and logout. The hardened gateway overlay and additional browser/security acceptance passed Infrastructure CI #18. TLS ingress, access policy and actual host remain undecided.
+
+## Local delivery evidence — 2026-12-16
+
+Infrastructure CI #18 (49934329384, job 153905760765) verified serial Buildx builds, all three cache exports, original and hardened HTTP smoke and Chromium flows, actual metrics, Grafana/Tempo connected traces, hardened headers, no infrastructure host port bindings, role denial, blocked lab/actuator paths and login throttling. Kubernetes #16 (49880533010) verified local deployment and recovery. Load #7 (49876006374) verified all five workloads; Backend #36 and E2E #32 passed their applicable changes. These are component/workflow-specific results, not one monolithic release run. No new-code Sonar acceptance, actual VPS or public ingress verification.
+
+The [local operations handbook](../guides/local-operations.md) and [study roadmap](../guides/study-roadmap.md) now provide owner-facing instructions. Actual execution on the owner's workstation and Jenkins remain outstanding. Responsive visual review, external dependency/image security review, TLS, ingress access policy, actual host sizing, backups and public deployment remain open. Recommended release posture: private, invitation-only demonstration initially; never distribute the operator credentials publicly. No hosting has been purchased.

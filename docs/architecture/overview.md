@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: proposed baseline. Validate all guarantees with integration tests before claiming them.
+Status: implemented local architecture; see release validation and checkpoint for tested guarantees.
 
 ## Scope
 
@@ -14,7 +14,7 @@ A simulated internal payment system with two independently deployable Spring Boo
 | transaction-processor | Accounts, immutable journal entries, processed payment records, outbox | Validate balance and currency, lock accounts, post balanced journal entries atomically, publish outcomes |
 | frontend | No authoritative financial data | Submit requests, display status, run bounded demo scenarios |
 
-Both databases may initially run on a single local PostgreSQL instance with separate databases and credentials. Neither service reads or writes the other's tables. No distributed database transaction.
+The implemented local stack uses two separate PostgreSQL containers, databases, credentials and persistent volumes. Neither service reads or writes the other's tables. No distributed database transaction.
 
 ## Flow
 
@@ -56,7 +56,7 @@ Local Docker Compose now has an optional full-stack application overlay and sepa
 
 Integration tests must cover concurrent debits, duplicate delivery, transactional rollback, outbox recovery, outcome redelivery and broker/database interruption. Load tests must record environment and workload, rather than invent performance figures.
 
-## Repository layout (planned)
+## Repository layout
 
 ```text
 services/payment-service/

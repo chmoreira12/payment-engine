@@ -1,6 +1,6 @@
 # Hardened local deployment boundary
 
-Status: implemented, CI acceptance pending. This is a restricted single-host demo configuration, not a production payment system or public deployment.
+Status: verified in Infrastructure CI #18 (49934329384, job 153905760765). This is a restricted single-host demo configuration, not a production payment system or public deployment.
 
 Use compose.hardened.yaml together with compose.yaml and compose.apps.yaml. It removes host port bindings for both PostgreSQL instances and Kafka, keeps the console on 127.0.0.1:8080, forces the engineering lab off, and binds a hardened Nginx configuration read-only. Requires a Compose version supporting !reset. Build images on a capable host; optional compact/balanced and tuned overlays remain separate.
 
@@ -29,3 +29,5 @@ A trusted TLS ingress, firewall, host resource validation, backup/restore proced
 
 
 Infrastructure CI #17 failed before startup because Maven Central could not resolve the pinned Spring Boot parent; Kubernetes #16 built and tested successfully. The infrastructure workflow now builds images serially with separate persistent BuildKit layer cache scopes and starts with --no-build. A cold cache still depends on external repositories. No security acceptance evidence from #17; rerun pending.
+
+Infrastructure CI #18 passed all hardened smoke, Chromium and boundary tests; cache exports succeeded. Actual host, TLS and public access remain unverified.

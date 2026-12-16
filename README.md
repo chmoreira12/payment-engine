@@ -2,22 +2,22 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment, scale-out and pod recovery validated; local Jenkins verification pipeline implemented, SonarQube initial analyses verified, and optional Prometheus/Grafana metrics implemented, with execution status in the checkpoint. Production-like deployment remains pending.
+**Status:** local portfolio implementation verified through backend, E2E, Kubernetes, shared-image k6 matrix, Chromium and hardened gateway CI. Public hosting is not deployed; Jenkins execution, Sonar new-code enforcement and other release limitations remain documented. See [release validation](docs/architecture/release-validation.md).
 
 ## Purpose
 
 Demonstrate how a small financial transaction platform can preserve monetary integrity under concurrent requests, duplicate events, transient failures and service restarts. All accounts and funds are fictional. This is not a payment institution, a Pix integration or a production-ready banking platform.
 
-## Planned architecture
+## Architecture
 
 - **Payment Service:** accepts REST requests, records payment intent and publishes events reliably.
 - **Transaction Processor:** owns accounts and the financial ledger, processes payment events and publishes outcomes.
 - **Operations Console:** Angular interface for payment submission, status queries and reproducible engineering experiments.
 - **Infrastructure:** PostgreSQL (separate service-owned databases), Apache Kafka, Docker Compose and Kubernetes.
 
-## Planned stack
+## Stack
 
-Java 21, Spring Boot, Maven, Spring Data JPA, Spring Security, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, JaCoCo, SonarQube, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. Dependencies and versions will be pinned when introduced.
+Java 21, Spring Boot, Maven, Spring Data JPA, Spring Security, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, JaCoCo, SonarQube, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. See build files and architecture documents for pinned versions; see release validation for actual execution evidence.
 
 ## Delivery milestones
 
@@ -31,7 +31,7 @@ Java 21, Spring Boot, Maven, Spring Data JPA, Spring Security, Spring Kafka, Fly
 
 The commit history is intentionally incremental: each commit should introduce one coherent concern using Conventional Commits. Review the associated tests and architecture decisions alongside each change.
 
-See [architecture](docs/architecture/overview.md), [business rules](docs/business-rules/payment-processing.md) and [event contracts](docs/event-contracts/payment-events-v1.md).
+Start with the [local operations guide](docs/guides/local-operations.md) and [16-stage study roadmap](docs/guides/study-roadmap.md). See [architecture](docs/architecture/overview.md), [business rules](docs/business-rules/payment-processing.md) and [event contracts](docs/event-contracts/payment-events-v1.md).
 
 ## Continuing development in a new session
 
@@ -47,7 +47,7 @@ The independent [SonarQube stack](infrastructure/sonarqube/compose.yaml) uses Co
 
 ## Local observability (optional)
 
-The [observability overlay](compose.observability.yaml) adds Prometheus and a provisioned Grafana dashboard to the full Docker Compose stack. Scrape endpoints use dedicated credentials and are not proxied through the console. Grafana is at http://127.0.0.1:3000 and Prometheus at http://127.0.0.1:9090, loopback only. See [metrics setup and interpretation](docs/architecture/observability.md) before enabling the overlay. It is not required to run the application or a low-resource deployment. Actual CI validation is tracked in the checkpoint; distributed tracing is a separate milestone.
+The [observability overlay](compose.observability.yaml) adds Prometheus and a provisioned Grafana dashboard to the full Docker Compose stack. Scrape endpoints use dedicated credentials and are not proxied through the console. Grafana is at http://127.0.0.1:3000 and Prometheus at http://127.0.0.1:9090, loopback only. See [metrics setup and interpretation](docs/architecture/observability.md) before enabling the overlay. It is not required to run the application or a low-resource deployment. Actual metrics and distributed tracing passed in Infrastructure CI #18; see [tracing](docs/architecture/tracing.md).
 
 ## Running the project
 
@@ -84,7 +84,7 @@ Open http://127.0.0.1:8080 and sign in as local-demo using your generated DEMO_O
 docker compose -f compose.yaml -f compose.apps.yaml down
 ```
 
-If a backend container is recreated with a new IP, restart the console to refresh Nginx DNS resolution. The console health check indicates static server availability, not backend health. See [container deployment](docs/architecture/container-deployment.md) for image versions, runtime security, verification and limitations. Browser acceptance is still a separate check.
+If a backend container is recreated with a new IP, restart the console to refresh Nginx DNS resolution. The console health check indicates static server availability, not backend health. See [container deployment](docs/architecture/container-deployment.md) for image versions, runtime security, verification and limitations. Chromium browser acceptance passed in Infrastructure CI #16 and #18.
 
 ### Local infrastructure and backend
 
