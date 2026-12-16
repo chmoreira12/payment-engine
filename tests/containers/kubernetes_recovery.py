@@ -50,20 +50,50 @@ def kafka_group(*options):
                    *options, timeout=45)
 
 
-def members():
-    # Kafka 4 CLI --members --verbose rows:
-    # GROUP CONSUMER-ID HOST CLIENT-ID #PARTITIONS ASSIGNMENT
+def parse_members(output):
+    """Parse Kafka 4.0 verbose group output by named columns.
+
+    Current and target assignments are distinct. Use only the current one.
+    Kafka 4.0 formats it as topic:0,1;other-topic:2, without whitespace.
+    """
     result = {}
-    for line in kafka_group("--members", "--verbose").splitlines():
-        columns = line.split(maxsplit=5)
-        if len(columns) == 6 and columns[0] == GROUP and columns[4].isdigit():
-            partitions = []
-            for values in re.findall(re.escape(TOPIC) + r"\(([^)]*)\)", columns[5]):
-                partitions.extend(int(p.strip()) for p in values.split(",") if p.strip())
-            if len(partitions) != int(columns[4]):
+    header = None
+    required = {"GROUP", "CONSUMER-ID", "HOST", "#PARTITIONS", "CURRENT-ASSIGNMENT"}
+    for line in output.splitlines():
+        columns = line.split()
+        if columns and columns[0] == "GROUP":
+            header = {name: index for index, name in enumerate(columns)}
+            if not required.issubset(header):
                 return {}
-            result[columns[1]] = {"host": columns[2].lstrip("/"), "partitions": sorted(partitions)}
+            continue
+        if not columns or columns[0] != GROUP:
+            continue
+        if header is None or len(columns) != len(header):
+            return {}
+        def field(name):
+            return columns[header[name]]
+        count = field("#PARTITIONS")
+        if not count.isdigit():
+            return {}
+        partitions = []
+        current = field("CURRENT-ASSIGNMENT")
+        if current != "-":
+            for assignment in current.split(";"):
+                topic, separator, values = assignment.partition(":")
+                if not separator or topic != TOPIC or not re.fullmatch(r"\d+(,\d+)*", values):
+                    return {}
+                partitions.extend(map(int, values.split(",")))
+        if len(partitions) != int(count) or len(set(partitions)) != len(partitions):
+            return {}
+        member = field("CONSUMER-ID")
+        if member in result or member == "-" or field("HOST") == "-":
+            return {}
+        result[member] = {"host": field("HOST").lstrip("/"), "partitions": sorted(partitions)}
     return result
+
+
+def members():
+    return parse_members(kafka_group("--members", "--verbose"))
 
 
 def assignments(replicas, exclude_member=None):
@@ -76,7 +106,17 @@ def assignments(replicas, exclude_member=None):
         ready = pods("transaction-processor")
         return len(ready) == replicas and {row["host"] for row in rows.values()} == {
             pod["status"]["podIP"] for pod in ready}
-    return eventually(members, valid, f"{replicas} consumers with all three partitions assigned")
+    try:
+        return eventually(members, valid, f"{replicas} consumers with all three partitions assigned")
+    except AssertionError:
+        # Keep the raw CLI evidence and Ready pod addresses on failure.
+        try:
+            print("Kafka member diagnostics:\n" + kafka_group("--members", "--verbose"), flush=True)
+            print("Ready processor addresses: " + json.dumps([
+                p["status"]["podIP"] for p in pods("transaction-processor")]), flush=True)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            print("Member diagnostics unavailable: " + str(exc), flush=True)
+        raise
 
 
 def scale(replicas):
