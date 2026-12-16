@@ -14,8 +14,17 @@ RUN for attempt in 1 2 3; do \
     done
 
 FROM eclipse-temurin:21.0.13.1_2-jre-jammy
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+# Refresh signed indexes on each bounded retry; never bypass package integrity checks.
+RUN set -eu; \
+    for attempt in 1 2 3; do \
+        rm -rf /var/lib/apt/lists/*; \
+        if apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o APT::Update::Error-Mode=any update \
+            && apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 install -y --no-install-recommends curl; then \
+            break; \
+        fi; \
+        if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+        sleep "$((attempt * 15))"; \
+    done \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 app \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin app
