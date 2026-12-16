@@ -13,6 +13,18 @@ export const ASYNC_BODY: CreatePayment = {
   sourceAccountId: DEMO_A, destinationAccountId: DEMO_B, amount: '5.00', currency: 'BRL',
 };
 
+export const THROUGHPUT_COUNT = 100;
+export const THROUGHPUT_CONCURRENCY = 8;
+export const THROUGHPUT_BODY: CreatePayment = { ...ASYNC_BODY, amount: '1.00' };
+
+type Workload = {
+  count: number; concurrency: number; body: CreatePayment; observationMs: number;
+};
+const WORKLOADS: Record<'async' | 'throughput', Workload> = {
+  async: { count: ASYNC_COUNT, concurrency: ASYNC_CONCURRENCY, body: ASYNC_BODY, observationMs: 60000 },
+  throughput: { count: THROUGHPUT_COUNT, concurrency: THROUGHPUT_CONCURRENCY, body: THROUGHPUT_BODY, observationMs: 90000 },
+};
+
 export interface ProgressSample {
   readonly elapsedMs: number;
   readonly pending: number;
@@ -24,6 +36,7 @@ export interface ProgressSample {
 export interface AsyncResult extends ExperimentResult {
   readonly terminalMs: number | null;
   readonly samples: readonly ProgressSample[];
+  readonly projections?: readonly Payment[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,7 +45,7 @@ export class AsyncProcessing {
   private readonly ledger = inject(LedgerApi);
   private readonly events = inject(EventApi);
 
-  run(key: string, reserve: () => void, progress: (sample: ProgressSample) => void): Observable<AsyncResult> {
+  run(key: string, reserve: () => void, progress: (sample: ProgressSample) => void, mode: 'async' | 'throughput' = 'async'): Observable<AsyncResult> {
     return defer(() => {
       const empty: AsyncResult = { verdict: 'blocked', message: '', attempts: [], submissionMs: null,
         paymentId: null, journalId: null, terminalMs: null, samples: [] };
@@ -49,29 +62,29 @@ export class AsyncProcessing {
           return of({ ...empty, message: 'Enabled, fresh, idle disposable stack required. No payments sent.' });
         }
         try { reserve(); } catch { return of({ ...empty, message: 'Run reservation failed. No payments sent.' }); }
-        return this.submit(key, empty, progress);
+        return this.submit(key, empty, progress, WORKLOADS[mode]);
       }));
     });
   }
 
-  private submit(key: string, empty: AsyncResult, progress: (sample: ProgressSample) => void): Observable<AsyncResult> {
+  private submit(key: string, empty: AsyncResult, progress: (sample: ProgressSample) => void, workload: Workload): Observable<AsyncResult> {
     const start = performance.now();
     const elapsed = () => Math.max(0, Math.round(performance.now() - start));
-    return from(Array.from({ length: ASYNC_COUNT }, (_, i) => i + 1)).pipe(
+    return from(Array.from({ length: workload.count }, (_, i) => i + 1)).pipe(
       mergeMap(number => defer(() => {
         const sent = performance.now();
         const duration = () => Math.max(0, Math.round(performance.now() - sent));
-        return this.payment.create(ASYNC_BODY, key + ':' + number).pipe(
+        return this.payment.create(workload.body, key + ':' + number).pipe(
           map(p => ({ number, paymentId: p.id, elapsedMs: duration() }) satisfies Attempt),
           catchError(() => of({ number, paymentId: null, elapsedMs: duration() } satisfies Attempt)));
-      }), ASYNC_CONCURRENCY),
+      }), workload.concurrency),
       toArray(),
       switchMap(attempts => {
         const base = { ...empty, attempts: attempts.sort((a,b) => a.number-b.number), submissionMs: elapsed() };
         const confirmed = attempts.flatMap(a => a.paymentId ? [a.paymentId] : []);
         const ids = new Set(confirmed);
         if (ids.size !== confirmed.length) return of({ ...base, verdict: 'failed' as const, message: 'Distinct keys returned duplicate identities.' });
-        if (ids.size !== ASYNC_COUNT) return of({ ...base, verdict: 'inconclusive' as const, message: 'Acceptance incomplete. Inspect history; do not rerun.' });
+        if (ids.size !== workload.count) return of({ ...base, verdict: 'inconclusive' as const, message: 'Acceptance incomplete. Inspect history; do not rerun.' });
         const samples: ProgressSample[] = [];
         return timer(0, 1000).pipe(
           exhaustMap(() => forkJoin({
@@ -93,12 +106,14 @@ export class AsyncProcessing {
             samples.push(sample);
             progress(sample);
           }),
-          filter(v => v.payments.length === ASYNC_COUNT && new Set(v.payments.map(p => p.id)).size === ASYNC_COUNT
+          filter(v => v.payments.length === workload.count && new Set(v.payments.map(p => p.id)).size === workload.count
             && v.payments.every(p => p.status !== 'PENDING') && v.completePages
-            && v.request.length === ASYNC_COUNT && v.outcome.length === ASYNC_COUNT
+            && v.request.length === workload.count && v.outcome.length === workload.count
             && [...v.request, ...v.outcome].every(e => e.state === 'PUBLISHED')),
-          take(1), timeout({ first: 60000 }),
-          switchMap(v => this.verify(v.payments, v.request, v.outcome, { ...base, terminalMs: elapsed(), samples: [...samples] })),
+          take(1), timeout({ first: workload.observationMs }),
+          switchMap(v => this.verify(v.payments, v.request, v.outcome, { ...base,
+            terminalMs: samples.find(s => s.completed + s.rejected === workload.count)?.elapsedMs ?? null,
+            samples: [...samples], projections: v.payments }, workload)),
           catchError(() => of({ ...base, samples: [...samples], verdict: 'inconclusive' as const,
             message: 'Publication, terminal projection or authoritative verification unavailable within observation window.' })),
         );
@@ -106,22 +121,22 @@ export class AsyncProcessing {
     );
   }
 
-  private verify(payments: readonly Payment[], requests: readonly OutboxEvent[], outcomes: readonly OutboxEvent[], base: AsyncResult): Observable<AsyncResult> {
+  private verify(payments: readonly Payment[], requests: readonly OutboxEvent[], outcomes: readonly OutboxEvent[], base: AsyncResult, workload: Workload): Observable<AsyncResult> {
     const journals = new Map(payments.map(p => [p.id, p.journalId]));
     const eventsMatch = (rows: readonly OutboxEvent[], type: string, topic: string) =>
-      new Set(rows.map(e => e.paymentId)).size === ASYNC_COUNT && new Set(rows.map(e => e.eventId)).size === ASYNC_COUNT
+      new Set(rows.map(e => e.paymentId)).size === workload.count && new Set(rows.map(e => e.eventId)).size === workload.count
       && rows.every(e => journals.has(e.paymentId) && e.eventType === type && e.topic === topic && !!e.publishedAt
         && e.eventKey === (type === 'PaymentRequested' ? DEMO_A : e.paymentId));
     if (!payments.every(p => p.status === 'COMPLETED' && p.reasonCode === null && !!p.journalId
-        && p.sourceAccountId === DEMO_A && p.destinationAccountId === DEMO_B && p.amount === '5.00' && p.currency === 'BRL')
-        || new Set(journals.values()).size !== ASYNC_COUNT
+        && p.sourceAccountId === DEMO_A && p.destinationAccountId === DEMO_B && p.amount === workload.body.amount && p.currency === 'BRL')
+        || new Set(journals.values()).size !== workload.count
         || !eventsMatch(requests, 'PaymentRequested', 'payments.requested.v1')
         || !eventsMatch(outcomes, 'PaymentCompleted', 'payments.outcomes.v1')) {
       return of({ ...base, verdict: 'failed', message: 'Observed projection or event metadata differs from the expected workload.' });
     }
     const outcomeIds = new Map(outcomes.map(e => [e.paymentId, e.eventId]));
     return forkJoin({
-      authoritative: from(payments).pipe(mergeMap(p => this.events.ledgerPayment(p.id), ASYNC_CONCURRENCY),
+      authoritative: from(payments).pipe(mergeMap(p => this.events.ledgerPayment(p.id), workload.concurrency),
         toArray(), timeout({ first: 60000 })),
       debit: this.ledger.statement(DEMO_A, { direction: 'DEBIT', size: 100 }),
       credit: this.ledger.statement(DEMO_B, { direction: 'CREDIT', size: 100 }),
@@ -129,20 +144,20 @@ export class AsyncProcessing {
       summary: this.payment.summary(), reconciliation: this.ledger.reconciliation(),
     }).pipe(map(v => {
       const side = (rows: readonly StatementEntry[], direction: 'DEBIT' | 'CREDIT') =>
-        rows.length === ASYNC_COUNT && new Set(rows.map(e => e.paymentId)).size === ASYNC_COUNT
+        rows.length === workload.count && new Set(rows.map(e => e.paymentId)).size === workload.count
         && rows.every(e => e.paymentId !== null && journals.get(e.paymentId) === e.journalId
-          && e.direction === direction && e.kind === 'PAYMENT' && e.amount === '5.00' && e.currency === 'BRL'
+          && e.direction === direction && e.kind === 'PAYMENT' && e.amount === workload.body.amount && e.currency === 'BRL'
           && e.counterpartyAccountId === (direction === 'DEBIT' ? DEMO_B : DEMO_A));
-      const valid = v.authoritative.length === ASYNC_COUNT && new Set(v.authoritative.map(r => r.paymentId)).size === ASYNC_COUNT
+      const valid = v.authoritative.length === workload.count && new Set(v.authoritative.map(r => r.paymentId)).size === workload.count
         && v.authoritative.every(r => journals.get(r.paymentId) === r.journalId && r.status === 'COMPLETED'
-          && r.reasonCode === null && r.amount === '5.00' && r.currency === 'BRL' && r.sourceAccountId === DEMO_A
+          && r.reasonCode === null && r.amount === workload.body.amount && r.currency === 'BRL' && r.sourceAccountId === DEMO_A
           && r.destinationAccountId === DEMO_B && r.outcomeEventId === outcomeIds.get(r.paymentId) && !!r.outcomePublishedAt)
         && !v.debit.hasNext && !v.credit.hasNext && side(v.debit.items, 'DEBIT') && side(v.credit.items, 'CREDIT')
         && v.source.balance === '900.00' && v.destination.balance === '100.00'
-        && v.summary.completedPayments === ASYNC_COUNT && v.summary.pendingPayments === 0
+        && v.summary.completedPayments === workload.count && v.summary.pendingPayments === 0
         && v.summary.rejectedPayments === 0 && v.summary.unpublishedEvents === 0 && v.reconciliation.consistent;
       return { ...base, verdict: valid ? 'passed' : 'failed', message: valid
-        ? '20 completed payments, 40 published events and 20 balanced journal pairs verified.'
+        ? workload.count + ' completed payments, ' + (workload.count * 2) + ' published events and ' + workload.count + ' balanced journal pairs verified.'
         : 'Observed ledger evidence differs from the expected workload.' } as AsyncResult;
     }));
   }
