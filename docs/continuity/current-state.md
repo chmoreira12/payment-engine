@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: d5f6b9d33397f6485a6a42d083087e389135f5de
+Latest implementation/test commit: e56002e278eea38115362eebd5b01dee50138de5
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -46,9 +46,13 @@ Small but technically substantial financial payment engine for the owner's Java 
 - e5a7221b55498fd2de8cae04b2c02413c716fc11 — Spring Security resource server on both services, local RS256 token issuer, BCrypt credentials, permissions, authenticated caller scope, CI-generated keys and adapted tests.
 - d5f6b9d33397f6485a6a42d083087e389135f5de — JWT negative validation tests, HTTP acceptance for missing/invalid tokens, forbidden operations, cross-caller payment/outbox isolation and same-key independent callers.
 
+- de84027a05523641968a1dfe7595d0437091478e — Angular 21.2.0 strict standalone workspace, TypeScript 5.9.3, SCSS, Node 22.16.0, Vite dev proxy and Frontend CI with Vitest.
+- e0dba4f3deb9f320950a4d20af826535266e0f2a — real login contract, in-memory JWT session and expiry, functional interceptor/guards, reactive form, responsive login and four unit tests.
+- e56002e278eea38115362eebd5b01dee50138de5 — responsive role-aware console shell, lazy navigation and explicitly pending module foundations.
+
 ## Decisions and operational limits
 
-- Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization implemented; CI status below. Both services and broker ports loopback-bound in local demo.
+- Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
 - Payment API uses authenticated JWT subject as scope (preserves existing local-demo records), ASCII key 1–128, canonical SHA-256, BigDecimal/NUMERIC(19,2), distinct UUIDs, positive decimal string BRL. 202 means accepted, not settled. Repeated request may return current terminal status.
 - Ledger signed credits-minus-debits; clearing account offsets opening funds, cannot be used in customer transfers. One immutable journal row represents two balanced sides; view projects entries. Ordinary UPDATE/DELETE blocked, owner/DDL/TRUNCATE not a tamper-proof boundary. Idempotency by payment ID and immutable request comparison; locks in Java UUID order; journal, balances, processed payment and outcome atomic.
 - Both relays use FOR UPDATE SKIP LOCKED, one row/transaction, bounded Kafka send, mark published after ack, defer 5 seconds if unconfirmed. May republish after ack/rollback; no exactly-once delivery or chronological ordering guarantee. Code duplicated intentionally across service boundaries for now; do not introduce runtime coupling.
@@ -61,6 +65,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Read APIs: payment history scoped by callerScope, JPA Specifications and indexed sort; ledger account list/detail and statements use only the processor database, customer accounts only, decimal strings. Zero-based offset pages max index 10000 and max size 100; date from inclusive/to exclusive; stable timestamp/UUID sort. History includes totals; accounts/statements use size+1 and hasNext. Separate page requests may shift under concurrent writes. Payment history requires payments scope; processor ledger reads require operations scope; local only. Event metadata listing and detail implemented on both services; see validation below.
 - Event Monitor read API: GET /api/v1/operations/outbox and /{eventId} on both ports. Payment requests scoped by caller; processor outcomes are local operations-wide data. Optional paymentId/state/date filters, bounded offset pagination. PENDING/RETRY_PENDING/PUBLISHED are publication metadata, not financial or Kafka delivery status. Failure count survives publication; next attempt null when published. No payloads, DLT records, direct Kafka browsing or mutation. Independent snapshots; correlate by payment ID. Operations scope required on both event endpoints; request metadata remains caller-scoped.
 - Security: RS256 JWT issuer Payment Service only; processor receives public verification key only. Required base64 DER JWT_PRIVATE_KEY (PKCS#8) and JWT_PUBLIC_KEY (X.509), distinct 16–72 UTF-8 byte DEMO_OPERATOR_PASSWORD and DEMO_PAYMENT_PASSWORD, BCrypt in-memory accounts local-demo (payments+operations) and second-demo (payments only). Tokens expire in 900s; issuer payment-engine, audience payment-engine-api, allowed subjects, signature and timestamp validation. Stateless bearer only, no cookies or Basic auth; CSRF disabled for this explicit bearer-only API. Minimal health probes public, other routes deny by default. No refresh/revocation, rate limiting, account ownership, TLS, IdP, Kafka ACLs or production key management; do not publicly deploy. Operator global summaries/outcomes are intentionally privileged; payment history and request outbox remain caller-scoped. Both payment-enabled users may submit against shared fictional accounts; this is not tenant-level account isolation.
+- Angular frontend is an operations console, not a bank UI. Dark navy/teal identity, standalone and strict TS, lazy routes, responsive shell; no chart/UI library yet. Development proxy uses separate prefixes and rewrites to the existing service paths. Token only in memory; decoded claims guide UI, never substitute for backend authorization. Expiry, logout and 401 clear the current session; reload requires login. Operator routes guarded; payment-only users see Transactions. All financial pages are placeholders explicitly marked integration-pending. No signing secrets or credentials in frontend. No real browser-to-backend validation yet. Local npm registry DNS unavailable; CI generated lockfile artifact, not yet committed; npm ci fallback only when lock exists. Next commit lockfile and enforce npm ci.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -78,19 +83,21 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Backend CI #21 (49691027932), E2E #9 (49691026040) and E2E #10 (49691061444) completed successfully. Backend logs: 11 payment + 13 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. E2E #10 logs confirm halt after real ledger commit before listener return, identical topic/partition/offset redelivery without duplicate posting, actual ledger DB outage with original request quarantined, and controlled original DLT event replay settling once.
 - Backend #22 (49692185060), #23 (49692248516), E2E #11 (49692185092), #12 (49692248612), #13 (49692292517) completed successfully. Backend #23: 12 payment + 14 processor tests, zero failures/errors/skips, both JaCoCo artifacts uploaded. E2E #13 logs confirm HTTP history pagination, filters, customer balances, statements and reconciliation along with resilience scenarios.
 - Backend #24 (49693440358), #25 (49693484575), E2E #14 (49693440184), #15 (49693484609), #16 (49693512990) all completed successfully. #25 logs: 13 payment + 15 processor tests, zero failures/errors/skips, both JaCoCo artifacts. #16 logs explicitly confirm correlated request/outcome metadata, pagination, publication state and retry history.
-- Security baseline: End-to-End CI #17, run 49695032874: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49695032874); Backend CI #26, run 49695032957: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49695032957)
-- Security acceptance: End-to-End CI #18, run 49695115590: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49695115590); Backend CI #27, run 49695115238: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49695115238)
-- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. New JWT and security acceptance tests await CI unless evidence above says otherwise; no coverage percentage or load metrics measured.
+- Backend #26 (49695032957), #27 (49695115238), E2E #17 (49695032874), #18 (49695115590) completed successfully. #27 logs: 14 payment + 15 processor tests, zero failures/errors/skips; JaCoCo artifacts. #18 confirms real JWT login, invalid/unauthenticated and forbidden requests, cross-caller isolation and scoped idempotency plus prior resilience suite.
+- Frontend scaffold: Frontend CI #1, run 49696442433: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49696442433); production build and 1 Vitest test passed, build artifact 16953355704 and generated lockfile artifact 16952767802.
+- Frontend auth: Frontend CI #2, run 49696557609: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49696557609); production build and 4 Vitest tests passed, build artifact 16952163090 and lockfile artifact 16953835264.
+- Console shell: Frontend CI #3, run 49696668436: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49696668436)
+- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Frontend shell validation pending unless evidence above says otherwise; no coverage percentage or load metrics measured.
 
 ## Running
 
-README has exact commands. Copy .env.example to .env and set distinct local passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init (including existing installations). Generate RSA keys and two distinct demo passwords per README, export .env and run both Maven spring-boot:run commands in separate terminals; unset signing key and demo passwords in processor terminal. Login at POST /api/v1/auth/token and send Authorization: Bearer for protected APIs. New POST returns 202; poll GET Location for eventual terminal status. Seed A BRL 1000, B zero, persistent volumes retain changes. Do not reset them unintentionally. End-to-end suite is for disposable stacks only; run_suite.py owns JVMs, stops/restarts Kafka, processor, payments-db and ledger-db, and uses a test-only launcher for the commit window. Local GET /api/v1/operations/ledger/reconciliation on 8082 and /api/v1/operations/payments/summary on 8081 provide read-only diagnostics. GET /api/v1/operations/ledger/payments/{paymentId} on 8082 provides authoritative per-payment state. New GET /api/v1/payments history (8081), GET /api/v1/accounts, /{id}, /{id}/statement (8082) as documented in README. Both services now expose GET /api/v1/operations/outbox and /{eventId}.
+README has exact commands. Copy .env.example to .env and set distinct local passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init (including existing installations). Generate RSA keys and two distinct demo passwords per README, export .env and run both Maven spring-boot:run commands in separate terminals; unset signing key and demo passwords in processor terminal. Login at POST /api/v1/auth/token and send Authorization: Bearer for protected APIs. New POST returns 202; poll GET Location for eventual terminal status. Seed A BRL 1000, B zero, persistent volumes retain changes. Do not reset them unintentionally. End-to-end suite is for disposable stacks only; run_suite.py owns JVMs, stops/restarts Kafka, processor, payments-db and ledger-db, and uses a test-only launcher for the commit window. Local GET /api/v1/operations/ledger/reconciliation on 8082 and /api/v1/operations/payments/summary on 8081 provide read-only diagnostics. GET /api/v1/operations/ledger/payments/{paymentId} on 8082 provides authoritative per-payment state. New GET /api/v1/payments history (8081), GET /api/v1/accounts, /{id}, /{id}/statement (8082) as documented in README. Both services now expose GET /api/v1/operations/outbox and /{eventId}. Start Angular with cd frontend; npm install; npm start; visit http://127.0.0.1:4200 after starting both authenticated services.
 
 ## Next concrete action
 
-1. Inspect Backend/E2E runs for e5a7221b55498fd2de8cae04b2c02413c716fc11, d5f6b9d33397f6485a6a42d083087e389135f5de; fix actual failures in scoped commits. Verify JWT signature/expiry/issuer/audience, authorization and caller scope acceptance.
-2. Scaffold Angular operations console with strict TypeScript, standalone architecture and dev proxy for both backends, login and in-memory token lifecycle. Do not expose signing keys or credentials to frontend; no persistent token storage. Validate compatible versions and add frontend CI.
-3. Build Dashboard, Transactions, Event Monitor and bounded Engineering Lab using actual APIs. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
+1. Inspect Frontend CI for e56002e278eea38115362eebd5b01dee50138de5, fix actual failures. Commit the npm-generated lockfile (from CI artifact or matching npm environment), enforce npm ci, verify reproducible build.
+2. Implement typed Payment and Ledger API clients, Dashboard with real summary/reconciliation/account data, explicit loading/error states and manual refresh. Add live proxy/browser acceptance tests. No invented metrics. Preserve authenticated caller scope vs global operator summary distinction.
+3. Build Transactions (bounded form, preserve idempotency key on retry, status polling), Accounts and ledger statements, Event Monitor correlation, Infrastructure and bounded Engineering Lab. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 4. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
 ## Roadmap
@@ -107,8 +114,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [ ] Authorized operational replay and automated cross-service reconciliation
 - [x] Payment history, accounts and statements (CI passed)
 - [x] Event metadata APIs (CI passed)
-- [ ] Spring Security/JWT (implemented; CI status above)
-- [ ] Angular dashboard, Event Monitor interface and Engineering Lab
+- [x] Spring Security/JWT (CI passed)
+- [ ] Angular foundation/login/role-aware shell (implemented; shell CI status above; lockfile pending)
+- [ ] Angular dashboard, Transactions, Accounts, Event Monitor, Infrastructure and Engineering Lab
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
@@ -128,3 +136,4 @@ Public hosting, budget and deployment environment undecided. Never commit secret
 - [Read APIs](../architecture/read-apis.md)
 - [Event Monitor](../architecture/event-monitor.md)
 - [Security](../architecture/security.md)
+- [Operations console](../architecture/operations-console.md)

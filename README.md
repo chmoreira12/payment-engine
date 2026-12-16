@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Operations console and production-like deployment remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console foundation, login and navigation implemented; financial module integration and production-like deployment remain pending.
 
 ## Purpose
 
@@ -235,6 +235,29 @@ curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8082/api/v1/operat
 ```
 
 Read-only local endpoints. No automatic replay, Kafka browsing, offset mutation or repair. Both require operations scope. Do not expose the APIs publicly without deployment hardening. See [event monitor design](docs/architecture/event-monitor.md).
+
+## Angular operations console
+
+Frontend workspace: frontend/. Angular 21.2.0 standalone components, TypeScript 5.9.3 in strict mode, SCSS, signals, lazy routes, reactive forms, functional interceptors and guards. Node.js 22.16.0 and Vitest are used in Frontend CI.
+
+After starting both local backend services using the configuration above:
+
+```sh
+cd frontend
+npm install --no-audit --no-fund
+npm start
+```
+
+Open http://127.0.0.1:4200 and sign in as local-demo or second-demo with the corresponding password from your local environment. Never put those credentials in frontend source or Angular environment files. The dev server proxies /payment-api/** to Payment Service (8081) and /ledger-api/** to Transaction Processor (8082), stripping the prefix. No backend CORS changes are needed.
+
+The JWT stays in memory, expires automatically, and is discarded on logout or page reload. Operator-only routes are hidden and guarded for payment-only users; backend authorization remains authoritative. Navigation includes Dashboard, Transactions, Accounts & ledger, Event Monitor, Engineering Lab and Infrastructure. These pages are explicitly marked as integration-pending rather than displaying fabricated data.
+
+```sh
+npm run build
+npm test
+```
+
+Frontend CI builds the production bundle, runs Vitest and uploads the build and generated npm lockfile. Direct dependencies are pinned; committing the generated package-lock.json and enforcing npm ci on every run is still pending. A production reverse proxy, browser-to-live-backend acceptance test and deployment hardening remain pending. See [console architecture](docs/architecture/operations-console.md).
 
 ## Continuous integration
 
