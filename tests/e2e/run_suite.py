@@ -1,6 +1,8 @@
 """Own the JVM processes for the isolated, disposable End-to-End CI stack."""
 
 import contextlib
+from datetime import datetime
+from math import ceil
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import json
@@ -578,6 +580,81 @@ def asynchronous_processing_acceptance(processor):
           f"observation including processor restart {(time.monotonic() - started)*1000:.1f} ms", flush=True)
 
 
+def throughput_acceptance():
+    # Fixed healthy-stack workload after the earlier recovery experiments.
+    # No fault injection, reset, synthetic timings or production capacity claim.
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "100.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "900.00"
+    auth_headers()
+    prefix = "throughput-" + str(uuid.uuid4())
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": "1.00", "currency": "BRL"}
+
+    def submit(index):
+        sent = time.monotonic()
+        status, payment = http("/api/v1/payments", body, f"{prefix}:{index}")
+        assert status == 202
+        return str(uuid.UUID(payment["id"])), (time.monotonic() - sent) * 1000
+
+    def distribution(values):
+        ordered = sorted(values)
+        assert len(ordered) == 100 and min(ordered) >= 0
+        return {"mean": round(sum(ordered) / len(ordered), 3),
+                **{f"p{rank}": round(ordered[ceil(rank * len(ordered) / 100) - 1], 3)
+                   for rank in (50, 95, 99)}, "max": round(ordered[-1], 3)}
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        attempts = list(pool.map(submit, range(100)))
+        submission_ms = (time.monotonic() - started) * 1000
+        ids = {payment_id for payment_id, _ in attempts}
+        assert len(ids) == 100
+        pending = set(ids)
+        completed = {}
+        deadline = time.monotonic() + 90
+        while pending and time.monotonic() < deadline:
+            for row in pool.map(lambda value: http("/api/v1/payments/" + value)[1], list(pending)):
+                if row["status"] == "PENDING":
+                    continue
+                assert row["status"] == "COMPLETED" and row["journalId"] and row["reasonCode"] is None
+                completed[row["id"]] = row
+                pending.remove(row["id"])
+            if pending:
+                time.sleep(0.5)
+        assert not pending and len({row["journalId"] for row in completed.values()}) == 100
+        terminal_ms = (time.monotonic() - started) * 1000
+    where = "payment_id IN (" + ",".join(f"'{value}'" for value in sorted(ids)) + ")"
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE {where} AND published_at IS NOT NULL") == "100":
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Outcome publication markers did not converge")
+    assert db("payments-db", f"SELECT count(*) FROM payment_outbox WHERE {where} AND published_at IS NOT NULL") == "100"
+    assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE {where} AND status = 'COMPLETED'") == "100"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE {where}") == "100"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_entries WHERE {where}") == "200"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE {where} AND debit_account_id = '{SOURCE}' AND credit_account_id = '{DESTINATION}' AND amount = 1.00") == "100"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "0.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "1000.00"
+    with urllib.request.urlopen(urllib.request.Request(
+            "http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation",
+            headers=auth_headers()), timeout=10) as response:
+        assert json.load(response)["consistent"]
+    projection_ms = [(datetime.fromisoformat(row["updatedAt"].replace("Z", "+00:00")) -
+                      datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))).total_seconds() * 1000
+                     for row in completed.values()]
+    result = {"workload": "100 payments, BRL 1.00, eight workers, same source, warm disposable CI stack",
+              "accepted": 100, "completed": 100, "unconfirmed": 0, "journal_entries": 200,
+              "submission_ms": round(submission_ms, 3), "terminal_observation_ms": round(terminal_ms, 3),
+              "accepted_per_second": round(100000 / submission_ms, 3),
+              "verified_completed_per_second": round(100000 / terminal_ms, 3),
+              "http_ms": distribution([ms for _, ms in attempts]),
+              "projection_ms": distribution(projection_ms)}
+    print("PASS: throughput and latency " + json.dumps(result, sort_keys=True), flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -597,6 +674,7 @@ def main():
         concurrent_idempotency_acceptance()
         balance_contention_acceptance()
         asynchronous_processing_acceptance(processor)
+        throughput_acceptance()
 
 
 if __name__ == "__main__":
