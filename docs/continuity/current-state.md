@@ -110,7 +110,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Transactions page: Frontend CI #9 (49697766558) success, production build and 10 Vitest tests passed.
 - Transactions component acceptance: Frontend CI #10 (49697852397): completed, success. Tests  13 passed (13).
 - Ledger API clients: Frontend CI #11 (49698411473) completed success. Tests  14 passed (14).
-- Accounts & ledger page: Frontend CI #12 (49698532611): in_progress, pending
+- Accounts & ledger page: Frontend CI #12 (49698532611): completed success; production build and 17 Vitest tests passed (7 files, job 153089770805)
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
 - Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Accounts & ledger component validation as recorded above; no coverage percentage or load metrics measured.
 
@@ -120,10 +120,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Inspect latest Frontend CI for a93fae7d11f36ebb44ae3b499ee6ff6f0543b0f9, confirm account selection cancellation, filtering, refresh and failure tests; fix actual failures.
-2. Build Event Monitor UI with typed outbox read clients, independent request/outcome snapshots and payment ID correlation; represent publication states separately from financial outcomes. Then Infrastructure and bounded Engineering Lab.
-3. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
-4. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
+1. Accounts & ledger Frontend CI #12 passed. Build Event Monitor UI with typed outbox read clients, independent request/outcome snapshots and payment ID correlation; represent publication states separately from financial outcomes. Then Infrastructure and bounded Engineering Lab.
+2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
+3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
 ## Roadmap
 
@@ -145,7 +144,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] API-backed dashboard (build and unit tests passed)
 - [x] Transactions (build and 13 frontend tests passed)
 - [ ] Live proxy/browser acceptance
-- [ ] Accounts & ledger (implemented; CI status above)
+- [x] Accounts & ledger (build and unit tests passed)
 - [ ] Event Monitor, Infrastructure and Engineering Lab
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
