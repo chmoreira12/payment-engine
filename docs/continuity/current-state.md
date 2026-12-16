@@ -3,8 +3,8 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: b563331a4af5c4024228861d0cd912020bbffa94
-Latest README commit: 610130eca96e7bfa268ffae25ea5909e90670b93
+Latest implementation/test commit: d80aa27c3d37df6067396a74edfb245d9984b780
+Latest documentation: this batch (inspect HEAD for documentation commit).
 Read [AGENTS.md](../../AGENTS.md) first. Inspect actual HEAD, commits and CI before making changes.
 
 ## Objective
@@ -21,6 +21,9 @@ A small but technically substantial financial payment engine for the owner's por
 - 57c4a21a8fe8178543b320bdbfb7440153dce900 — REST POST/GET, input validation, PaymentCommand, SHA-256 canonical fingerprint, PostgreSQL ON CONFLICT insertion, transactional outbox append, exception mapping; server loopback binding.
 - b563331a4af5c4024228861d0cd912020bbffa94 — PostgreSQL/HTTP integration tests for accepted payment, canonical event, concurrent identical requests and key conflict, invalid money, atomic rollback.
 - 610130eca96e7bfa268ffae25ea5909e90670b93 — README local API example and limitations.
+- c7d1b9510e3e4ed77b63d53d757de416ac443b0c — V3 retry state, OutboxRelayRepository, publisher, worker, scheduler and bounded Kafka settings.
+- 199a9a88d1108e66b875ff7a2c0a19d1eba88dc8 — real Kafka and PostgreSQL relay tests (delivery, simulated missing ack, rollback/redelivery and concurrent workers).
+- d80aa27c3d37df6067396a74edfb245d9984b780 — JaCoCo 0.8.13 in both Maven POMs, CI coverage artifact upload.
 
 ## Decisions
 
@@ -28,7 +31,7 @@ A small but technically substantial financial payment engine for the owner's por
 - Use JPA for payment reads and JdbcTemplate for atomic PostgreSQL INSERT ON CONFLICT DO NOTHING and JSONB writes. Both participate in the same Spring-managed transaction. READ COMMITTED allows the separate lookup to see the winning concurrent request after the unique conflict resolves.
 - Idempotency key is scoped to fixed local-demo until auth exists; key format ASCII [A-Za-z0-9._:-], 1–128 characters. Same key and canonical amount (e.g. 10 and 10.00) reuse ID, different payload returns 409. No memory cache. API requires positive decimal string, up to 17 integer digits and two decimals, BRL, distinct UUIDs. Amount represented as BigDecimal/NUMERIC(19,2).
 - POST /api/v1/payments -> 202 + Location; GET /api/v1/payments/{id} -> current status. Only PENDING can currently be produced. Account existence/balance is processor responsibility; 202 does not mean settlement.
-- Outbox has stable UUID event ID, payment ID, topic, source-account partition key, JSONB envelope and nullable published_at. No relay yet; no events published or consumed. Build a bounded, multi-replica-safe relay and do not claim exactly-once delivery.
+- Outbox has stable UUID event ID, payment ID, topic, source-account partition key, JSONB envelope and nullable published_at. Relay implemented: one due event locked per REQUIRES_NEW transaction via FOR UPDATE SKIP LOCKED, wait for bounded Kafka acknowledgement, mark published only after ack. On unconfirmed ack defer for five seconds; attempt at most ten events per scheduler tick. Duplicate publication can occur after ack/rollback; consumer idempotency is pending. Parallel workers do not guarantee creation order per account. See docs/architecture/outbox-relay.md.
 - Payment API is unauthenticated and loopback-bound by default. Never expose publicly until security and authorization are implemented. No real money or real accounts.
 
 ## Actual validation
@@ -39,35 +42,38 @@ A small but technically substantial financial payment engine for the owner's por
 - Backend CI 49685403528 (payment schema/model) and 49685458016 (outbox schema/repository) completed successfully.
 - Payment API commit: run 49685531743: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685531743).
 - Payment integration test commit: run 49685584779: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685584779).
-- No Maven/Docker execution directly in this chat runtime; rely on actual CI evidence. Inspect latest run before asserting payment invariants or starting the next milestone.
+- Relay implementation: run 49686240522: completed, conclusion success (https://github.com/chmoreira12/payment-engine/actions/runs/49686240522)
+- Relay tests: run 49686306513: completed, conclusion failure (https://github.com/chmoreira12/payment-engine/actions/runs/49686306513)
+- JaCoCo and latest full suite: run 49686340120: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49686340120)
+- No Maven/Docker execution directly in this chat runtime; rely on actual CI evidence. Inspect latest run and coverage artifacts before claiming success.
 - No payment settlement, financial concurrency, fault recovery, load testing or public deployment verified.
 
 ## Running
 
-Follow README: cp .env.example .env, set distinct local-only passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init. Export .env variables before spring-boot:run in each service. Maven clean verify requires Docker for Testcontainers. See README for POST curl example; GET the returned Location. Payments remain PENDING. Never reset persisted volumes unintentionally.
+Follow README: cp .env.example .env, set distinct local-only passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init. Export .env variables before spring-boot:run in each service. Maven clean verify requires Docker for Testcontainers. See README for POST curl example; GET the returned Location. Relay enabled by default; OUTBOX_SCHEDULER_ENABLED=false disables automatic publishing. Payments remain PENDING until processor outcomes are wired. Never reset persisted volumes unintentionally.
 
 ## Next concrete action
 
-1. Implement request outbox relay: bounded batch, safe multiple replicas (e.g. FOR UPDATE SKIP LOCKED with bounded broker acknowledgement timeout and local transaction, or recoverable claims), stable event ID, source account key, mark published only after broker ack, handle retry and crash/redelivery. Test against PostgreSQL and Kafka; no financial effects are implemented yet. Document ordering/throughput trade-offs.
+1. Check the latest Backend CI runs and coverage artifacts; fix actual failures in scoped commits. Validate relay tests and report measured coverage only if available.
 2. Implement Transaction Processor domain: accounts with balanced opening postings, processed payment identity, deterministic locking, double-entry journal and outcome outbox with atomic commit; add duplicate, balance, rollback and concurrency integration tests. Then wire Kafka consumer and outcomes, retry/DLT and reconciliation.
-3. Add JaCoCo coverage reporting early, then SonarQube Community Build analysis and quality gates with the Jenkins/DevOps milestone; continue frontend, Kubernetes and observability in bounded stages.
+3. JaCoCo reporting is configured; validate the XML/HTML artifacts. Add SonarQube Community Build analysis and quality gates with the Jenkins/DevOps milestone; continue frontend, Kubernetes and observability in bounded stages.
 
 ## Roadmap
 
 - [x] Architecture, event contracts, Java/Maven and CI foundations
 - [x] Compose, PostgreSQL, Kafka and integration infrastructure (CI passed)
 - [x] Payment intake, API idempotency and outbox persistence (CI passed)
-- [ ] Payment outbox relay and Kafka delivery
+- [ ] Payment outbox relay and Kafka delivery (implemented; validation tracked above)
 - [ ] Processor, accounts, balanced opening postings and atomic journal
 - [ ] Outcome outbox, payment projection, duplicates and concurrency
 - [ ] Retry, DLT, recovery and integration/acceptance tests
 - [ ] Angular operations dashboard and bounded Engineering Lab
 - [ ] Event monitoring and infrastructure health UI
-- [ ] JaCoCo reports, SonarQube analysis and quality gates for both Java services
+- [ ] JaCoCo reports (configured; CI validation pending), SonarQube analysis and quality gates for both Java services
 - [ ] Kubernetes, Jenkins, security and observability
 - [ ] Reproducible load tests, final validation and deployment docs
 
-Public hosting, budget and deployment environment undecided. SonarQube and JaCoCo are now planned, not implemented. Prefer a separate local SonarQube Community Build instance with its own database, two independently analyzed project keys, main-branch analysis and local Jenkins integration. Native monorepo integration and PR analysis are edition-dependent; do not claim those capabilities. Use a reachable server or explicitly approved alternative for GitHub-hosted runners; do not expose the local server publicly by default. Record actual coverage and quality gate results, with an initial target of 80% coverage on new code subject to review; no invented metrics or committed analysis tokens.
+Public hosting, budget and deployment environment undecided. JaCoCo is configured; SonarQube remains planned, not implemented. Prefer a separate local SonarQube Community Build instance with its own database, two independently analyzed project keys, main-branch analysis and local Jenkins integration. Native monorepo integration and PR analysis are edition-dependent; do not claim those capabilities. Use a reachable server or explicitly approved alternative for GitHub-hosted runners; do not expose the local server publicly by default. Record actual coverage and quality gate results, with an initial target of 80% coverage on new code subject to review; no invented metrics or committed analysis tokens.
 
 ## References
 

@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** service foundations, local infrastructure and payment intake implemented. See the development checkpoint for CI evidence; settlement and Kafka relay remain pending.
+**Status:** local infrastructure, payment intake and request outbox relay implemented. See the development checkpoint for CI evidence; ledger settlement and outcome consumption remain pending.
 
 ## Purpose
 
@@ -95,7 +95,7 @@ curl http://localhost:8082/actuator/health
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 ```
 
-Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API is implemented, but the outbox relay and transaction processor business logic are not yet implemented. No payment events are sent or consumed yet. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
+Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API and request outbox relay are implemented; the relay publishes PaymentRequested to Kafka when enabled. Transaction Processor business logic and outcome consumption are not yet implemented. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
 
 Stop the local infrastructure without deleting data:
 
@@ -118,10 +118,18 @@ curl -i -X POST http://localhost:8081/api/v1/payments \
 
 Expected HTTP 202 Accepted with a Location header and a PENDING payment. Query the returned location with GET. Repeat the same key and canonical payload to retrieve the same payment; a different payload for the same key returns 409. The amount must be a positive decimal string (up to 17 integer digits, up to two decimal places, no exponent or redundant leading zeros); keys must match the ASCII pattern [A-Za-z0-9._:-] with length 1–128.
 
-Payment intent and PaymentRequested outbox rows commit in one database transaction. They remain pending until the relay and processor are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
+Payment intent and PaymentRequested outbox rows commit in one database transaction. The relay can publish the request event, but payments remain PENDING until the processor and outcome consumption are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
+
+## Request outbox relay
+
+The scheduler is enabled by default; set OUTBOX_SCHEDULER_ENABLED=false to pause automatic publishing. OUTBOX_DELAY_MS defaults to 1000. Each tick attempts at most ten events, one new database transaction per attempt. A PostgreSQL FOR UPDATE SKIP LOCKED query selects one eligible unpublished row; the worker holds its lock while waiting for the bounded Kafka acknowledgement. Only then does it set published_at and commit.
+
+An unconfirmed acknowledgement leaves the event unpublished, increments failure_count and defers its next attempt by five seconds. The scheduler retries indefinitely; alerting and operational quarantine are future work. A broker acknowledgement followed by a database rollback can result in duplicate messages with the same event ID and payload. Consumer-side durable idempotency remains mandatory. This is at-least-once delivery, not exactly-once settlement.
+
+See [relay design](docs/architecture/outbox-relay.md) for trade-offs and test coverage. No account balance changes are made by the relay.
 
 ## Continuous integration
 
-Planned quality milestone: generate JaCoCo coverage reports for both Maven services, analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
+JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
 
 Backend CI builds and tests each service independently. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
