@@ -8,6 +8,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import uuid
 
 BASE = "http://127.0.0.1:8080"
@@ -44,7 +45,9 @@ def main():
     assert status == 200 and b"<pe-root" in index
     assert "no-store" in headers.get("Cache-Control", "")
     assert request("/transactions")[2] == index
-    for path in re.findall(rb'(?:src|href)="([^"]+\.(?:js|css))"', index):
+    assets = re.findall(rb'(?:src|href)="([^"]+\.(?:js|css))"', index)
+    assert any(path.endswith(b'.js') for path in assets), 'No JavaScript bundle in index'
+    for path in assets:
         status, _, asset = request("/" + path.decode().lstrip("/"))
         assert status == 200 and asset and b"<pe-root" not in asset
     assert request("/missing-file.js")[0] == 404
@@ -60,7 +63,12 @@ def main():
     key = str(uuid.uuid4())
     body = {"sourceAccountId": A, "destinationAccountId": B, "amount": "5.00", "currency": "BRL"}
     path = "/payment-api/api/v1/payments"
-    first = api(path, 202, body=body, token=token, key=key)
+    status, headers, raw = request(path, body=body, token=token, key=key)
+    assert status == 202
+    first = json.loads(raw)
+    location = urlsplit(headers["Location"])
+    assert location.path == path + "/" + first["id"]
+    assert not location.netloc or location.netloc == "127.0.0.1:8080"
     repeated = api(path, 202, body=body, token=token, key=key)
     assert first["id"] == repeated["id"]
     deadline = time.monotonic() + 60
