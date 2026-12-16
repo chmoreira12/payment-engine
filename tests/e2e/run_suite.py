@@ -544,6 +544,15 @@ def asynchronous_processing_acceptance(processor):
         if pending:
             time.sleep(0.5)
     assert not pending and len(set(observed.values())) == 20
+    # A consumer may project an outcome before the relay records its broker ack.
+    # Wait for the durable publication markers instead of assuming that ordering.
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE {where} AND published_at IS NOT NULL") == "20":
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Outcome publication markers did not converge")
     for value, journal in observed.items():
         with urllib.request.urlopen(urllib.request.Request(
                 "http://127.0.0.1:8082/api/v1/operations/ledger/payments/" + value,
