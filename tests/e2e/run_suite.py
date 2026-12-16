@@ -494,6 +494,81 @@ def balance_contention_acceptance():
           f"terminal observation {settlement_ms:.1f} ms, max HTTP {max(ms for _, ms in results):.1f} ms", flush=True)
 
 
+def asynchronous_processing_acceptance(processor):
+    # Previous contention run leaves B funded. Reverse direction for this run
+    # without resetting any durable state or exposing infrastructure controls.
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "0.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "1000.00"
+    auth_headers()
+    prefix = "async-" + str(uuid.uuid4())
+    body = {"sourceAccountId": DESTINATION, "destinationAccountId": SOURCE,
+            "amount": "5.00", "currency": "BRL"}
+    processor.stop()
+
+    def submit(index):
+        status, payment = http("/api/v1/payments", body, f"{prefix}:{index}")
+        assert status == 202 and payment["status"] == "PENDING"
+        return str(uuid.UUID(payment["id"]))
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        ids = set(pool.map(submit, range(20)))
+    assert len(ids) == 20
+    where = "payment_id IN (" + ",".join(f"'{value}'" for value in sorted(ids)) + ")"
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        if db("payments-db", f"SELECT count(*) FROM payment_outbox WHERE {where} AND published_at IS NOT NULL") == "20":
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Not all queued requests were published")
+    assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE {where}") == "0"
+    assert db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE {where}") == "0"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE {where}") == "0"
+    assert all(http("/api/v1/payments/" + value)[1]["status"] == "PENDING" for value in ids)
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "1000.00"
+    print("PASS: asynchronous backlog: 20 accepted pending payments, 20 published request events, zero ledger effects while processor stopped", flush=True)
+
+    processor.start()
+    deadline = time.monotonic() + 90
+    pending = set(ids)
+    observed = {}
+    while pending and time.monotonic() < deadline:
+        for value in list(pending):
+            _, row = http("/api/v1/payments/" + value)
+            if row["status"] == "PENDING":
+                continue
+            assert row["status"] == "COMPLETED" and row["journalId"] and row["reasonCode"] is None
+            observed[value] = row["journalId"]
+            pending.remove(value)
+        if pending:
+            time.sleep(0.5)
+    assert not pending and len(set(observed.values())) == 20
+    for value, journal in observed.items():
+        with urllib.request.urlopen(urllib.request.Request(
+                "http://127.0.0.1:8082/api/v1/operations/ledger/payments/" + value,
+                headers=auth_headers()), timeout=10) as response:
+            ledger = json.load(response)
+        assert ledger["paymentId"] == value and ledger["journalId"] == journal
+        assert ledger["status"] == "COMPLETED" and ledger["amount"] == "5.00"
+        assert ledger["sourceAccountId"] == DESTINATION and ledger["destinationAccountId"] == SOURCE
+        event_id = str(uuid.UUID(ledger["outcomeEventId"]))
+        assert db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE payment_id = '{value}' AND event_id = '{event_id}' AND published_at IS NOT NULL") == "1"
+    assert db("payments-db", f"SELECT count(*) FROM payment_outbox WHERE {where} AND published_at IS NOT NULL") == "20"
+    assert db("ledger-db", f"SELECT count(*) FROM outcome_outbox WHERE {where} AND published_at IS NOT NULL") == "20"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE {where}") == "20"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_entries WHERE {where}") == "40"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "100.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "900.00"
+    with urllib.request.urlopen(urllib.request.Request(
+            "http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation",
+            headers=auth_headers()), timeout=10) as response:
+        assert json.load(response)["consistent"]
+    print(f"PASS: asynchronous recovery: 20 completed projections, 20 request and 20 outcome publications, "
+          f"20 journal pairs, reconciled balances 100.00/900.00; "
+          f"observation including processor restart {(time.monotonic() - started)*1000:.1f} ms", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -512,6 +587,7 @@ def main():
         security_acceptance()
         concurrent_idempotency_acceptance()
         balance_contention_acceptance()
+        asynchronous_processing_acceptance(processor)
 
 
 if __name__ == "__main__":
