@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. Security, operations console and production-like deployment remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Operations console and production-like deployment remain pending.
 
 ## Purpose
 
@@ -17,7 +17,7 @@ Demonstrate how a small financial transaction platform can preserve monetary int
 
 ## Planned stack
 
-Java 21, Spring Boot, Maven, Spring Data JPA, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, JaCoCo, SonarQube, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. Dependencies and versions will be pinned when introduced.
+Java 21, Spring Boot, Maven, Spring Data JPA, Spring Security, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, JaCoCo, SonarQube, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. Dependencies and versions will be pinned when introduced.
 
 ## Delivery milestones
 
@@ -43,11 +43,24 @@ Start with [AGENTS.md](AGENTS.md) and the [current development checkpoint](docs/
 
 Prerequisites: JDK 21, Maven 3.6.3+ (3.9.x recommended), Docker Engine and Docker Compose v2 with --wait support.
 
-From the repository root, create local-only passwords:
+From the repository root, create local-only database passwords, demo credentials and an RSA key pair:
 
 ```sh
+# Linux / GNU base64; run only when creating a new local demo configuration.
+# Do not overwrite an existing .env or existing database passwords.
+umask 077
 cp .env.example .env
-# Edit .env and set two different local-only passwords.
+keyfile=$(mktemp)
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$keyfile"
+{
+  printf 'PAYMENTS_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  printf 'LEDGER_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  printf 'DEMO_OPERATOR_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  printf 'DEMO_PAYMENT_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+  printf 'JWT_PRIVATE_KEY=%s\n' "$(openssl pkcs8 -topk8 -nocrypt -in "$keyfile" -outform DER | base64 -w0)"
+  printf 'JWT_PUBLIC_KEY=%s\n' "$(openssl pkey -in "$keyfile" -pubout -outform DER | base64 -w0)"
+} > .env
+rm -f "$keyfile"
 docker compose up -d --wait payments-db ledger-db kafka
 docker compose run --rm --no-deps kafka-init
 ```
@@ -80,12 +93,13 @@ set +a
 mvn -f services/payment-service/pom.xml spring-boot:run
 ```
 
-In a second terminal:
+In a second terminal, keep the signing key and login credentials out of the processor environment:
 
 ```sh
 set -a
 . ./.env
 set +a
+unset JWT_PRIVATE_KEY DEMO_OPERATOR_PASSWORD DEMO_PAYMENT_PASSWORD
 mvn -f services/transaction-processor/pom.xml spring-boot:run
 ```
 
@@ -107,10 +121,32 @@ To deliberately reset only this demo's data, use docker compose down -v (destruc
 
 ## Payment API (local demo)
 
-The unauthenticated API is for local fictional data only. All callers use a fixed local-demo scope until authentication and authorization are implemented. Do not expose it publicly.
+The API is authenticated but remains a local fictional-data demo. Payment Service issues short-lived RS256 JWTs; both services verify the public key, issuer, audience, subject and expiration. Existing local-demo payment records keep their original caller scope.
+
+| Demo username | Permissions |
+| --- | --- |
+| local-demo | payments and operations |
+| second-demo | payments only |
+
+Login using the operator password from the trusted local environment (with variables exported as above); avoid printing the returned token or committing it:
+
+```sh
+TOKEN=$(python3 - <<'PY'
+import json, os, urllib.request
+request = urllib.request.Request("http://127.0.0.1:8081/api/v1/auth/token",
+    data=json.dumps({"username": "local-demo", "password": os.environ["DEMO_OPERATOR_PASSWORD"]}).encode(),
+    headers={"Content-Type": "application/json"})
+with urllib.request.urlopen(request, timeout=10) as response:
+    print(json.load(response)["accessToken"])
+PY
+)
+```
+
+Use the bearer token below for API calls. Tokens expire after 15 minutes; log in again when necessary. The password and key are required at startup and must be supplied out of band. Missing credentials, invalid keys or weak demo passwords fail startup. Health probes remain accessible without a token. See [security design](docs/architecture/security.md).
 
 ```sh
 curl -i -X POST http://localhost:8081/api/v1/payments \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: example-payment-001' \
   -d '{"sourceAccountId":"44d56a27-c613-448d-8b31-95e4545d5dd9","destinationAccountId":"ae6a2490-ef7f-4ec8-acaf-789322db9b6d","amount":"500.00","currency":"BRL"}'
@@ -145,19 +181,19 @@ Disable automatic listeners with REQUEST_CONSUMER_ENABLED=false (processor) or O
 ## Operational reconciliation (local only)
 
 ```sh
-curl -fsS http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation
-curl -fsS http://127.0.0.1:8081/api/v1/operations/payments/summary
+curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation
+curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8081/api/v1/operations/payments/summary
 ```
 
-The ledger check compares every materialized account balance with signed journal entries and checks processed payments against their journal and outcome outbox. The summary reports pending/completed/rejected counts, pending intents older than 60 seconds, unpublished events, unpublished events with a recorded publication failure, and the oldest pending age in seconds. These are read-only snapshots of independent databases; a stale intent is an investigation signal, not evidence of a failed financial effect. Neither endpoint repairs data or replays events. Both are unauthenticated local-demo endpoints; never expose them publicly without authorization.
+The ledger check compares every materialized account balance with signed journal entries and checks processed payments against their journal and outcome outbox. The summary reports pending/completed/rejected counts, pending intents older than 60 seconds, unpublished events, unpublished events with a recorded publication failure, and the oldest pending age in seconds. These are read-only snapshots of independent databases; a stale intent is an investigation signal, not evidence of a failed financial effect. Neither endpoint repairs data or replays events. Both require the operations scope; they remain local-demo endpoints.
 
 The E2E CI scenario also stops the actual Kafka container, accepts a new payment while the broker is down, verifies its unpublished event and pending status, restarts Kafka on the same volume, and asserts that the original event settles once. See the checkpoint for the actual test result. The test deliberately interrupts infrastructure and must only run on a fresh disposable stack.
 
 Inspect a specific payment using its UUID (replace PAYMENT_ID with the returned ID):
 
 ```sh
-curl -fsS http://127.0.0.1:8081/api/v1/payments/PAYMENT_ID
-curl -i http://127.0.0.1:8082/api/v1/operations/ledger/payments/PAYMENT_ID
+curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8081/api/v1/payments/PAYMENT_ID
+curl -i -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8082/api/v1/operations/ledger/payments/PAYMENT_ID
 ```
 
 The processor returns its own durable outcome, original amount and accounts, journal ID or rejection reason, outcome event ID and publication timestamp. HTTP 404 means that the processor did not observe a committed record at the time of the query; it does not establish financial failure. Compare snapshots from both services manually; no automatic repair or cross-service transaction is introduced.
@@ -180,25 +216,25 @@ See [reconciliation and recovery](docs/architecture/reconciliation-and-recovery.
 Pages start at zero, default size 20, maximum size 100 and maximum page index 10000. Payment status values are PENDING, COMPLETED, REJECTED. Account filters match either source or destination. Statement direction is DEBIT or CREDIT. Date parameters are ISO-8601 instants, with inclusive from and exclusive to; from must precede to. History is sorted by timestamp descending and UUID descending. Payment history returns items/page/size/totalElements/totalPages; accounts and statements return items/page/size/hasNext. Clearing accounts cannot be listed or queried as customer accounts; opening postings remain visible in statements. Monetary fields remain decimal strings.
 
 ```sh
-curl -fsS 'http://127.0.0.1:8081/api/v1/payments?status=COMPLETED&page=0&size=20'
-curl -fsS 'http://127.0.0.1:8082/api/v1/accounts'
-curl -fsS 'http://127.0.0.1:8082/api/v1/accounts/44d56a27-c613-448d-8b31-95e4545d5dd9/statement?direction=DEBIT'
+curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8081/api/v1/payments?status=COMPLETED&page=0&size=20'
+curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8082/api/v1/accounts'
+curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8082/api/v1/accounts/44d56a27-c613-448d-8b31-95e4545d5dd9/statement?direction=DEBIT'
 ```
 
-Payment history retains the fixed local-demo scope and uses JPA Specifications. Ledger queries access only the ledger database and use indexed SQL and a repeatable-read transaction for multi-query statements. Pagination is offset-based, not a snapshot across multiple HTTP requests; concurrent inserts may shift page boundaries. These read APIs are not authenticated yet. Never expose them publicly. See [read API design](docs/architecture/read-apis.md).
+Payment history uses the authenticated JWT subject as caller scope and uses JPA Specifications. Ledger queries access only the ledger database and use indexed SQL and a repeatable-read transaction for multi-query statements. Pagination is offset-based, not a snapshot across multiple HTTP requests; concurrent inserts may shift page boundaries. Payment history requires payments scope; ledger reads require operations scope. Never expose them publicly without deployment hardening. See [read API design](docs/architecture/read-apis.md).
 
 ## Event Monitor read APIs (local demo)
 
-Both services expose GET /api/v1/operations/outbox and GET /api/v1/operations/outbox/{eventId}. Payment Service on 8081 returns request events in the fixed local-demo caller scope; Transaction Processor on 8082 returns outcome events from its own database. Optional list filters: paymentId, state, from, to, page, size. Pagination is zero-based, size 1–100 (default 20), maximum page index 10000, ordered by createdAt and eventId descending. Dates use inclusive from and exclusive to. Responses contain items/page/size/hasNext. Detail returns 404 for missing or out-of-scope event.
+Both services expose GET /api/v1/operations/outbox and GET /api/v1/operations/outbox/{eventId}. Payment Service on 8081 returns request events in the authenticated caller scope; Transaction Processor on 8082 returns outcome events from its own database. Optional list filters: paymentId, state, from, to, page, size. Pagination is zero-based, size 1–100 (default 20), maximum page index 10000, ordered by createdAt and eventId descending. Dates use inclusive from and exclusive to. Responses contain items/page/size/hasNext. Detail returns 404 for missing or out-of-scope event.
 
 Publication states: PENDING (unpublished, no recorded failure), RETRY_PENDING (unpublished, prior recorded failure), PUBLISHED (broker acknowledgement recorded in the outbox). failureCount remains visible after successful publication; nextAttemptAt is null for published events. PUBLISHED is not proof of consumer processing. Event IDs, payment IDs, type, topic, key and timestamps are metadata; raw payloads and DLT records are not exposed. Correlate both services by paymentId, not eventId.
 
 ```sh
-curl -fsS 'http://127.0.0.1:8081/api/v1/operations/outbox?state=PUBLISHED'
-curl -fsS 'http://127.0.0.1:8082/api/v1/operations/outbox?state=RETRY_PENDING'
+curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8081/api/v1/operations/outbox?state=PUBLISHED'
+curl -fsS -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8082/api/v1/operations/outbox?state=RETRY_PENDING'
 ```
 
-Read-only local endpoints. No automatic replay, Kafka browsing, offset mutation or repair. Authorization is the next milestone; do not expose the APIs publicly. See [event monitor design](docs/architecture/event-monitor.md).
+Read-only local endpoints. No automatic replay, Kafka browsing, offset mutation or repair. Both require operations scope. Do not expose the APIs publicly without deployment hardening. See [event monitor design](docs/architecture/event-monitor.md).
 
 ## Continuous integration
 

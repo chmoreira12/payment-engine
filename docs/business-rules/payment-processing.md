@@ -1,6 +1,6 @@
 # Payment processing rules
 
-Status: proposed MVP contract, not yet implemented.
+Status: MVP rules implemented; see the development checkpoint for actual test evidence.
 
 ## Domain
 
@@ -24,7 +24,7 @@ Only PENDING -> COMPLETED or PENDING -> REJECTED are allowed. Terminal states ar
 
 ## Request idempotency
 
-A caller-scoped Idempotency-Key is mandatory for creation. In the demo use a fixed authenticated demo scope once auth is introduced. Persist the key, canonical request fingerprint and payment ID with a uniqueness constraint in the same transaction as payment and outbox. Concurrent submissions with the same key and payload resolve to the same payment ID; reuse with different payload returns HTTP 409. The key is not a substitute for the internal payment UUID.
+A caller-scoped Idempotency-Key is mandatory for creation. Use the authenticated JWT subject as the caller scope. Persist the key, canonical request fingerprint and payment ID with a uniqueness constraint in the same transaction as payment and outbox. Concurrent submissions with the same key and payload resolve to the same payment ID; reuse with different payload returns HTTP 409. The key is not a substitute for the internal payment UUID.
 
 Invalid syntax and invalid amounts return HTTP 400. Valid submissions return HTTP 202 with a payment ID and status location. Business rejection after asynchronous validation appears in the payment status, not as retroactive HTTP failure.
 

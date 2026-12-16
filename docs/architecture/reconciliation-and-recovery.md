@@ -8,7 +8,7 @@ Transaction Processor exposes GET /api/v1/operations/ledger/reconciliation. One 
 
 Payment Service exposes GET /api/v1/operations/payments/summary: counts by status, pending older than 60 seconds, unpublished events, unpublished events with any previous failure, and oldest pending age in seconds. The threshold is a demo diagnostic, not a settlement SLA. Counts from different services are not an atomic cross-service snapshot. An old intent might be settled in the ledger but not yet projected in the payment service.
 
-All endpoints are unauthenticated and local-only, intended for fictional data. Aggregate queries scan the local dataset; measure performance before expanding the workload. Authorization, bounded detail queries, metrics and alerts remain pending.
+All operational endpoints require operations scope and are local-only, intended for fictional data. Aggregate queries scan the local dataset; measure performance before expanding the workload. Metrics and alerts remain pending.
 
 ## Actual broker interruption acceptance
 
@@ -28,7 +28,7 @@ Query the intent via Payment Service GET /api/v1/payments/{paymentId} and the pr
 - Different terminal results or immutable fields: investigate and quarantine; never overwrite balances or force a status.
 - Terminal API + processor 404: investigate, not automatic reversal; recheck service availability and correct environment.
 
-The endpoint is read-only and local-demo only. No replay action has been added. No atomic cross-service snapshot or proof of Kafka delivery from a publication timestamp alone.
+The endpoint is read-only, requires operations scope and is local-demo only. No replay action has been added. No atomic cross-service snapshot or proof of Kafka delivery from a publication timestamp alone.
 
 ## Additional outage acceptance scenarios
 

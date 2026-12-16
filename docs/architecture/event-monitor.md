@@ -2,7 +2,7 @@
 
 Status: implemented, CI evidence in current-state.md.
 
-Each service reads its own outbox. Both expose the same read-only endpoint paths, GET /api/v1/operations/outbox and GET /api/v1/operations/outbox/{eventId}. Request queries join the local payments table to enforce caller scope (fixed local-demo before auth). Processor outcome queries are operations-wide and must be restricted to authorized operators when security is introduced. No shared database, synchronous interservice dependency or common runtime module.
+Each service reads its own outbox. Both expose the same read-only endpoint paths, GET /api/v1/operations/outbox and GET /api/v1/operations/outbox/{eventId}. Request queries join the local payments table to enforce caller scope (authenticated JWT subject). Processor outcome queries are operations-wide and are restricted to the operations scope. No shared database, synchronous interservice dependency or common runtime module.
 
 ## Metadata
 
@@ -17,6 +17,6 @@ List filters: paymentId, state, from inclusive/to exclusive (ISO-8601 instants),
 
 ## Acceptance
 
-Integration tests inspect persisted pending/retry/published metadata and scope, with automatic scheduling disabled. Full E2E checks seven published request events and seven correlated outcomes after the resilience suite (six completions and one rejection), retained failure history, matching detail, pagination, no raw payload, no remaining pending events. These checks are not a broker audit or replay capability. No real customer data or public endpoint is authorized; both services still bind to loopback by default.
+Integration tests inspect persisted pending/retry/published metadata and scope, with automatic scheduling disabled. Full E2E checks seven published request events and seven correlated outcomes after the resilience suite (six completions and one rejection), retained failure history, matching detail, pagination, no raw payload, no remaining pending events. These checks are not a broker audit or replay capability. No real customer data or public endpoint is authorized; both services require operations scope for these endpoints and bind to loopback by default.
 
-Future Event Monitor joins snapshots in the UI by paymentId and represents independently observed states. Add authorization before exposing this data; operational DLT inspection/replay, automated reconciliation, metrics and broker offsets are separate future features.
+Future Event Monitor joins snapshots in the UI by paymentId and represents independently observed states. Keep authorization and deployment restrictions in place; operational DLT inspection/replay, automated reconciliation, metrics and broker offsets are separate future features.
