@@ -1,13 +1,5 @@
-import { Route, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { anonymousGuard, authenticatedGuard, operatorGuard } from './core/auth/auth.guard';
-
-function moduleRoute(path: string, title: string, description: string, operatorOnly = true): Route {
-  return {
-    path, title: title + ' | Payment Engine', data: { title, description },
-    canActivate: operatorOnly ? [operatorGuard] : [authenticatedGuard],
-    loadComponent: () => import('./features/home/home').then(m => m.Home),
-  };
-}
 
 export const routes: Routes = [
   { path: 'login', title: 'Sign in | Payment Engine', canActivate: [anonymousGuard],
@@ -24,7 +16,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/accounts/accounts').then(m => m.Accounts) },
       { path: 'events', title: 'Event Monitor | Payment Engine', canActivate: [operatorGuard],
         loadComponent: () => import('./features/events/events').then(m => m.Events) },
-      moduleRoute('lab', 'Engineering Lab', 'Bounded, reproducible distributed systems experiments.'),
+      { path: 'lab', title: 'Engineering Lab | Payment Engine', canActivate: [operatorGuard],
+        loadComponent: () => import('./features/lab/lab').then(m => m.Lab) },
       { path: 'infrastructure', title: 'Infrastructure | Payment Engine', canActivate: [operatorGuard],
         loadComponent: () => import('./features/infrastructure/infrastructure').then(m => m.Infrastructure) },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },

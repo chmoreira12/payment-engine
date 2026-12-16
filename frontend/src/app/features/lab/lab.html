@@ -1,0 +1,36 @@
+<section class="page">
+  <header><p class="eyebrow">ENGINEERING / CONTROLLED EXPERIMENTS</p><h1>Engineering Lab</h1><p class="muted">Exercise real payment APIs and inspect durable financial evidence, not simulated outcomes.</p></header>
+  <div class="notice"><strong>Disposable, isolated local stack only.</strong><p class="muted">This experiment changes fictional balances. Start with fresh demo databases, no other clients or ongoing payments, and explicitly enable ENGINEERING_LAB_ENABLED on Payment Service. Do not run against shared or persistent data. No reset or infrastructure mutation is available here.</p></div>
+  <section class="panel">
+    <div class="heading"><h2>01 / Concurrent idempotency</h2><span class="state">{{ checking() ? 'CHECKING' : enabled() ? 'OPTED IN' : 'DISABLED' }}</span></div>
+    <p class="muted">Send identical payment requests with one idempotency key. Verify the accepted identity, terminal projection, authoritative ledger, journal pair and balance changes.</p>
+    <div class="metrics"><div><small>HTTP requests</small><strong>{{ count }}</strong></div><div><small>Max in flight</small><strong>{{ concurrency }}</strong></div><div><small>Fixed amount</small><strong>R$ 1,00</strong></div></div>
+    <p class="muted">Expected evidence on a fresh stack: 12 confirmed acceptances, one payment ID, one debit/credit journal pair, source R$ 999,00 and destination R$ 1,00. These are acceptance criteria, not measured results.</p>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (runKey(); as key) {
+      <div class="notice"><strong>Run identity reserved</strong><p class="identifier">{{ key }}</p><p class="muted">A new run is blocked in this tab. Leaving the page stops observation, not already accepted payments. Use <a routerLink="/transactions">Transactions</a> or <a routerLink="/events">Event Monitor</a> to investigate. Closing the tab loses this local record; it does not reset balances.</p></div>
+    } @else {
+      <label class="consent"><input type="checkbox" #ack (change)="consent.set(ack.checked)" [disabled]="!enabled() || busy() || checking()"> I confirm this is a fresh, idle, disposable fictional stack.</label>
+      <button class="primary" type="button" (click)="run(ack.checked)" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">{{ busy() ? 'Running…' : 'Run idempotency experiment' }}</button>
+    }
+    @if (busy()) { <p class="muted" role="status">Checking prerequisites, submitting bounded requests and observing settlement…</p> }
+  </section>
+  @if (result(); as report) {
+    <section class="panel">
+      <div class="heading"><h2>Observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
+      <p>{{ report.message }}</p>
+      <div class="metrics"><div><small>Attempt results</small><strong>{{ report.attempts.length }}</strong></div><div><small>Submission window</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
+      @if (report.paymentId) { <p class="muted">Payment ID</p><p class="identifier">{{ report.paymentId }}</p> }
+      @if (report.journalId) { <p class="muted">Journal ID</p><p class="identifier">{{ report.journalId }}</p> }
+      @if (report.attempts.length) {
+        <div class="table-scroll"><table><thead><tr><th scope="col">Request</th><th scope="col">HTTP observation</th><th scope="col">Elapsed</th><th scope="col">Payment ID</th></tr></thead><tbody>
+          @for (attempt of report.attempts; track attempt.number) {
+            <tr><td>{{ attempt.number }}</td><td>{{ attempt.paymentId ? '202 confirmed' : 'Unconfirmed' }}</td><td>{{ attempt.elapsedMs }} ms</td><td class="identifier">{{ attempt.paymentId ?? '—' }}</td></tr>
+          }
+        </tbody></table></div>
+      }
+      <p class="muted">Client-observed timings include the HTTP and proxy path. This is not a benchmark, and absence of a response is not financial rejection.</p>
+    </section>
+  }
+  <section class="panel"><h2>Next experiments</h2><p class="muted">Distinct concurrent payments, balance contention and measured throughput are planned. Broker/database outages and crash-window recovery are exercised by the existing disposable E2E suite, not browser fault controls.</p></section>
+</section>
