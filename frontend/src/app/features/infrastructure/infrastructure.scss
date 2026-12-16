@@ -1,0 +1,29 @@
+:host { display: block; }
+.page { max-width: 1440px; margin-inline: auto; display: grid; gap: 1.2rem; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: .7rem; flex-wrap: wrap; }
+.eyebrow { color: var(--accent); font-size: .7rem; letter-spacing: .12em; font-weight: 700; }
+h1 { font-size: clamp(1.9rem,3vw,2.8rem); margin: .4rem 0; letter-spacing: -.045em; }
+h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
+.muted, small { color: var(--muted); font-size: .8rem; line-height: 1.6; }
+button { color: inherit; background: #172638; border: 1px solid var(--border); border-radius: 7px; padding: .7rem .85rem; font-size: .8rem; }
+.snapshot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .7rem; font-size: .76rem; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: .9rem; }
+.split { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.panel,.notice { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; }
+.notice { border-left: 3px solid var(--accent); }
+.notice p { margin-bottom: 0; }
+.probe { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem; border-bottom: 1px solid var(--border); padding: .95rem 0; }
+.probe strong { font-size: .85rem; }
+small { display: block; }
+.state { display: inline-block; font-size: .7rem; border-radius: 5px; padding: .4rem .55rem; background: #243143; color: #b7c5d3; }
+.state[data-tone="up"] { background: #173b34; color: var(--accent); }
+.state[data-tone="down"] { background: #40252d; color: #ffb5b5; }
+.state[data-tone="unknown"] { background: #403727; color: #f2c277; }
+.error { color: #ffb0b0; font-size: .85rem; }
+dl { margin: .8rem 0; }
+dl div { display: flex; justify-content: space-between; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid var(--border); font-size: .8rem; }
+dt { color: var(--muted); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+a { color: var(--accent); font-size: .78rem; text-decoration: none; }
+.topology { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .7rem; }
+.topology article { border: 1px solid var(--border); border-radius: 8px; padding: .9rem; background: #0b1220; }
+.topology strong { display: block; font-size: .85rem; margin-bottom: .4rem; }
+@media(max-width: 950px) { .split,.topology { grid-template-columns: 1fr; } }
