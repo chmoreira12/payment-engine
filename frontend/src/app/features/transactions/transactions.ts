@@ -23,6 +23,7 @@ export class Transactions {
   private readonly fb = inject(FormBuilder);
   private store: DraftStore | null = null;
   private watcher?: Subscription;
+  private historyRequest?: Subscription;
   private appliedFilters: PaymentFilters = { page: 0, size: 10 };
 
   readonly form = this.fb.nonNullable.group({ sourceAccountId: DEMO_A, destinationAccountId: DEMO_B, amount: '' });
@@ -86,6 +87,7 @@ export class Transactions {
     }
     this.stopWatching();
     this.selected.set(null);
+    this.watchMessage.set('');
     this.submitting.set(true);
     this.api.create(draft.body, draft.key).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.submitting.set(false)),
@@ -147,11 +149,12 @@ export class Transactions {
   }
 
   loadHistory(page: number): void {
-    if (this.historyBusy() || page < 0 || page > 10000) return;
+    if (page < 0 || page > 10000) return;
+    this.historyRequest?.unsubscribe();
     this.historyBusy.set(true);
     this.historyError.set('');
     this.history.set(null);
-    this.api.list({ ...this.appliedFilters, page }).pipe(
+    this.historyRequest = this.api.list({ ...this.appliedFilters, page }).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.historyBusy.set(false)),
     ).subscribe({
       next: value => this.history.set(value),

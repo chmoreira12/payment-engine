@@ -40,7 +40,7 @@ describe('typed service clients', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('Idempotency-Key')).toBe('same-key');
     expect(request.request.body).toEqual(body);
-    request.flush({}, { status: 202, statusText: 'Accepted' });
+    request.flush({ id: 'payment-id', status: 'PENDING' }, { status: 202, statusText: 'Accepted' });
     http.verify();
   });
 

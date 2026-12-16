@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { CreatePayment, Payment, PaymentPage, PaymentStatus, PaymentSummary } from './models';
 
 export interface PaymentFilters {
@@ -33,8 +33,14 @@ export class PaymentApi {
 
   create(body: CreatePayment, key: string): Observable<Payment> {
     return this.http.post<Payment>(BASE + '/payments', body, {
-      headers: { 'Idempotency-Key': key }, timeout: 15000,
-    });
+      headers: { 'Idempotency-Key': key }, timeout: 15000, observe: 'response',
+    }).pipe(map(response => {
+      const payment = response.body;
+      if (response.status !== 202 || !payment?.id || !['PENDING', 'COMPLETED', 'REJECTED'].includes(payment.status)) {
+        throw new Error('Payment acceptance not confirmed');
+      }
+      return payment;
+    }));
   }
 
   find(id: string): Observable<Payment> {
