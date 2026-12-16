@@ -24,14 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: |
-          if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
-      # Temporary read-only bridge to recover the public npm lockfile without a write token.
-      - name: Export generated lockfile
-        run: |
-          sha256sum package-lock.json
-          sed 's/^/LOCKFILE:/' package-lock.json
+        run: npm ci --no-audit --no-fund
       - name: Production build
         run: npm run build
       - name: Unit tests
@@ -41,11 +37,4 @@ jobs:
           name: frontend-build
           path: frontend/dist/payment-engine-console/browser
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frontend-lockfile
-          path: frontend/package-lock.json
-          if-no-files-found: warn
           retention-days: 14
