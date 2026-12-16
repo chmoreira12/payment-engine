@@ -8,6 +8,10 @@ pipeline {
         timeout(time: 45, unit: 'MINUTES')
     }
 
+    parameters {
+        booleanParam(name: 'RUN_SONAR', defaultValue: true, description: 'Require local SonarQube quality gates. Disable only for verification without analysis.')
+    }
+
     environment {
         CI = 'true'
     }
@@ -77,11 +81,36 @@ pipeline {
                 }
             }
         }
+
+        stage('Payment Service Quality Gate') {
+            when { expression { return params.RUN_SONAR } }
+            steps {
+                withCredentials([string(credentialsId: 'sonar-payment-service-token', variable: 'SONAR_TOKEN')]) {
+                    sh 'bash infrastructure/sonarqube/scan-service.sh payment-service'
+                }
+            }
+        }
+
+        stage('Transaction Processor Quality Gate') {
+            when { expression { return params.RUN_SONAR } }
+            steps {
+                withCredentials([string(credentialsId: 'sonar-transaction-processor-token', variable: 'SONAR_TOKEN')]) {
+                    sh 'bash infrastructure/sonarqube/scan-service.sh transaction-processor'
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Verification passed. No deployment or publication was performed.'
+            script {
+                if (params.RUN_SONAR) {
+                    echo 'Verification and both SonarQube quality gates passed.'
+                } else {
+                    echo 'Verification passed without SonarQube analysis (explicitly disabled).'
+                }
+            }
+            echo 'No deployment or publication was performed.'
         }
         unsuccessful {
             echo 'Verification did not pass. Inspect stage logs and available test reports.'
