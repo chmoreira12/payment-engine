@@ -1,6 +1,7 @@
 """Own the JVM processes for the isolated, disposable End-to-End CI stack."""
 
 import contextlib
+import json
 import subprocess
 import time
 import urllib.error
@@ -84,6 +85,41 @@ def processor_recovery(processor):
     print("PASS: restarted processor consumes queued request and settles once", flush=True)
 
 
+def payment_database_recovery():
+    key = "database-outage-" + str(uuid.uuid4())
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": "25.00", "currency": "BRL"}
+    subprocess.run(["docker", "compose", "stop", "-t", "10", "payments-db"],
+                   check=True, timeout=30)
+    try:
+        req = urllib.request.Request("http://127.0.0.1:8081/api/v1/payments",
+                                     data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", "Idempotency-Key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                raise AssertionError(f"Payment unexpectedly accepted during DB outage: {response.status}")
+        except urllib.error.HTTPError as exc:
+            assert 500 <= exc.code < 600, exc.code
+        # A timeout is not an affirmative acceptance either. Inspect the durable
+        # database after recovery before deciding whether retry created anything.
+        except TimeoutError:
+            pass
+    finally:
+        subprocess.run(["docker", "compose", "up", "-d", "--wait", "--wait-timeout", "120", "payments-db"],
+                       check=True, timeout=150)
+
+    assert db("payments-db", f"SELECT count(*) FROM payments WHERE idempotency_key = '{key}'") == "0"
+    status, accepted = http("/api/v1/payments", body, key)
+    assert status == 202, accepted
+    payment_id = str(uuid.UUID(accepted["id"]))
+    assert await_status(payment_id, "COMPLETED")["journalId"]
+    assert db("payments-db", f"SELECT count(*) FROM payments WHERE idempotency_key = '{key}'") == "1"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "400.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "600.00"
+    print("PASS: payment database outage prevents durable acceptance; same key succeeds after recovery", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -94,6 +130,7 @@ def main():
         processor.start()
         payment_flow()
         processor_recovery(processor)
+        payment_database_recovery()
 
 
 if __name__ == "__main__":
