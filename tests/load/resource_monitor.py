@@ -6,7 +6,7 @@ import time
 
 LIMITS = {
     "compact": {"payment-service": 384, "transaction-processor": 384,
-                "payments-db": 192, "ledger-db": 192, "kafka": 448, "console": 64},
+                "payments-db": 128, "ledger-db": 128, "kafka": 576, "console": 64},
     "balanced": {"payment-service": 640, "transaction-processor": 640,
                  "payments-db": 320, "ledger-db": 320, "kafka": 768, "console": 64},
 }

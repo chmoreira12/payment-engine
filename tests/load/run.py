@@ -148,6 +148,32 @@ def main():
         (report / "verified-result.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
         print("PASS: k6 1000 accepted and settled, exact identities, 2000 entries, 10 repeats, drained outboxes, reconciled balances", flush=True)
         print(json.dumps(evidence), flush=True)
+    except Exception:
+        # Preserve targeted diagnostics before removing the disposable containers.
+        # Do not dump docker inspect Config.Env or resolved Compose configuration.
+        diagnostics = {}
+        for args in (["ps", "-a", "--format", "json"],
+                     ["logs", "--no-color", "--tail", "150", "kafka", "kafka-init"]):
+            try:
+                output = subprocess.run(compose + args, cwd=ROOT, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        timeout=30, check=False).stdout
+                diagnostics[args[0]] = output
+                print(output, flush=True)
+            except subprocess.SubprocessError as exc:
+                diagnostics[args[0]] = type(exc).__name__
+        try:
+            ids = command(compose + ["ps", "-aq"], capture_output=True, timeout=20).stdout.split()
+            if ids:
+                states = command(["docker", "inspect", "--format",
+                    "{{.Name}} {{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}",
+                    *ids], capture_output=True, timeout=20).stdout
+                diagnostics["state"] = states
+                print(states, flush=True)
+        except subprocess.SubprocessError as exc:
+            diagnostics["state"] = type(exc).__name__
+        (report / "failure-diagnostics.json").write_text(json.dumps(diagnostics, indent=2))
+        raise
     finally:
         try:
             if monitor:
