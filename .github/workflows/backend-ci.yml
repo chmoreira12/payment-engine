@@ -39,3 +39,11 @@ jobs:
       - name: Build and test
         working-directory: services/${{ matrix.service }}
         run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Upload JaCoCo coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-${{ matrix.service }}
+          path: services/${{ matrix.service }}/target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 14
