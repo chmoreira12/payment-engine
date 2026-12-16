@@ -3,66 +3,70 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation commit: 1a5dbb364a5b511c7f8692d0b09d51afb0d99962 (ci(backend): verify both Maven services independently)
-Latest setup documentation commit: d876096a7e31e8d67879d53fd6b5facc69c7e202
-
-Read [AGENTS.md](../../AGENTS.md) first. Inspect current branch/HEAD and commits newer than the implementation checkpoint.
+Latest implementation commit: ee2fdf2eb22be759eaf3885aa77b4a2f44b50e2b
+Read [AGENTS.md](../../AGENTS.md) first. Inspect current branch/HEAD, recent commits and CI results before changing code.
 
 ## Objective
 
-An independently demonstrable, event-driven financial payment portfolio project: small business scope, deep engineering, fictional money. Preserve granular Conventional Commits for the owner's later study. No claims about any bank's internal architecture.
+Small, demonstrable financial payment engine, real distributed engineering and fictional funds. Preserve granular Conventional Commits for study. No claims about any bank's internal architecture.
 
-## Completed
+## Completed implementation (not all verified)
 
-- Initial design: README, architecture, business invariants and versioned Kafka event contracts; continuity instructions.
-- 080e020d120defb98b47541d998106d2415f005f — root .gitignore.
-- 3a5c3cef882690314b9a3541a56cac4894b1b50d — services/payment-service: independent Maven POM, Spring Boot entry point, application.yml and HTTP health smoke test.
-- 5007feac1268e0456b410b6a4b5359dd6dcdc8b2 — services/transaction-processor: equivalent independent scaffold.
-- 1a5dbb364a5b511c7f8692d0b09d51afb0d99962 — .github/workflows/backend-ci.yml: two independent Maven verify jobs, Java 21, push/PR and manual dispatch.
-- d876096a7e31e8d67879d53fd6b5facc69c7e202 — README bootstrap and health commands.
+- Initial architecture, financial invariants, v1 event contracts and continuity documentation.
+- Independent Java 21 / Spring Boot 4.0.10 / Maven services with Actuator, ports 8081 and 8082; initial backend CI passed (run 49679215819).
+- 4121aaad07104d78f098c6403c6b78a88aa3010e — compose.yaml and .env.example: PostgreSQL 17.6 databases in separate containers, Apache Kafka 4.0.0 in KRaft mode, named volumes and explicit topic initializer.
+- f80e9ac33f5a536d847855930069c7fae5fdd636 — Infrastructure CI: validate Compose, start containers, verify database connectivity and Kafka topic definitions.
+- fc6b725e7118903342867557bf6f61e09a9b58c1 — Payment Service: JPA, Flyway, PostgreSQL, Spring Kafka and Testcontainers integration smoke tests.
+- a4b63b8e9afa68915576138a283f673263c808cb — Transaction Processor: same foundation with ledger database and its own consumer group.
+- 7cab5d32798f8ef003ca2ba7a7eecd8c243bdb8a — README commands for new local dependencies and CI.
+- ee2fdf2eb22be759eaf3885aa77b4a2f44b50e2b — proposed Kafka startup fix: use image's /var/lib/kafka/data volume, capture container logs on failure before teardown, mask disposable CI passwords.
 
-## Decisions
+## Decisions and configuration
 
-Spring Boot 4.0.10 pinned in both independent Maven POMs, Java 21, Web MVC, Actuator and test starter. No root aggregator, database or Kafka dependency yet; add dependencies together with infrastructure and corresponding validation. Service packages io.paymentengine.payment and io.paymentengine.processor. Default HTTP ports 8081/8082, override via SERVER_PORT. Actuator health/info only, no details, probes enabled. Real HTTP health tests use a random port and Java HttpClient. No business endpoints or payment logic yet.
+- Separate PostgreSQL containers: payments-db (host port 5433, payments/payment_app), ledger-db (5434, ledger/ledger_app). No cross-database access by applications. Local roles own their instances; production least privilege not implemented.
+- Kafka host localhost:9092; internal kafka:29092; one broker, three partitions for each payments.requested.v1 and payments.outcomes.v1, replication factor one, auto-create disabled. KRaft replaces ZooKeeper. Plaintext and loopback binding for development only, no production HA.
+- Externalized DB passwords via .env (ignored) or environment. Flyway enabled, Hibernate ddl-auto validate, open-in-view false. Domain migrations and entities not yet written. No Kafka listeners or payment producers yet.
+- Kafka String serializers/deserializers for UTF-8 JSON, acks all, producer idempotence, auto-commit disabled, record acknowledgement. These settings alone do not guarantee a single financial effect.
+- Testcontainers uses real disposable PostgreSQL and Kafka instances, verifies HTTP health, DB connection and broker metadata. No H2. Tests require Docker; local Compose startup is not required for tests.
+- Service-specific consumer groups follow event-contract documentation.
 
-## Actual validation
+## Actual validation and blockers
 
-- GitHub compare against cfcf7b36be9f6d6afea110a69c438b006a4d69d1 confirmed all scaffolding files and workflow on main without unrelated changes.
-- Local tool runtime has JDK 21, no Maven executable and no Docker command. No local build/test executed.
-- GitHub workflow is registered and active. First run: https://github.com/chmoreira12/payment-engine/actions/runs/49679215819 ; last observed status: in_progress; conclusion: not available. Recheck live status and job logs before claiming successful builds or adding dependencies.
-- No financial guarantees, Kafka, database or load tests verified.
+- Initial backend run 49679215819: completed successfully before new dependencies.
+- Infrastructure CI run 49684592834: failed at Start infrastructure. Compose config passed, both images pulled, Kafka container exited with code 1. Container logs were not captured before cleanup, so exact root cause is unknown. The volume change is a hypothesis, not a confirmed diagnosis. The fix also captures logs on future failure.
+- Latest backend run for a4b63b8: run 49684695253: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49684695253)
+- Infrastructure rerun for ee2fdf2: run 49684812948: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49684812948)
+- Local assistant runtime has JDK 21 but no Maven or Docker executable; no local build or Compose startup performed. No payment, monetary integrity or fault-recovery guarantees have been tested.
+- No actual credentials were committed. First infrastructure CI printed ephemeral generated passwords in its logs; the job removed its containers and volumes, and the new workflow masks them.
+- Public hosting, infrastructure budget and deployment environment undecided.
 
 ## Run locally
 
-From the repository root with JDK 21 and Maven installed:
-- mvn -f services/payment-service/pom.xml clean verify
-- mvn -f services/transaction-processor/pom.xml clean verify
-- Start each in a separate terminal using the same -f path and spring-boot:run.
-- curl http://localhost:8081/actuator/health and curl http://localhost:8082/actuator/health; expected status UP.
+Follow README: cp .env.example .env, fill distinct local-only passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init. Export local environment before running each Spring Boot service. Maven clean verify in either service requires Docker for Testcontainers. Expected health status UP, not yet verified for current configuration. Do not reset existing local volumes unless explicitly intended.
 
 ## Next concrete action
 
-Inspect Backend CI run 49679215819, fix any actual build/test failures in a scoped commit, and record the outcome. Then introduce local Docker Compose for a pinned PostgreSQL and Kafka broker (KRaft), separate databases/credentials, explicit v1 topics, health checks and documented demo-only settings. Add service persistence/messaging dependencies and Flyway migrations incrementally; keep health smoke tests isolated or provide Testcontainers-based integration tests. Validate compose config and startup when Docker is available; don't claim unexecuted checks.
+1. Inspect both current CI runs; inspect failed job logs and fix the actual errors with scoped commits. In particular, verify Kafka startup with the new volume and Testcontainers/Boot 4 dependencies. Do not proceed with unverified assumptions about successful startup.
+2. Once foundations pass, implement the payment intake domain: Flyway migration for payment intent and request outbox with unique caller/idempotency key, monetary constraints and status constraints; domain model, request canonicalization, durable idempotency, API validation and transactional persistence with relevant PostgreSQL integration tests. Read the domain and event contracts first.
+3. Implement the ledger domain, outcome flow and recovery incrementally. Keep the study history.
 
 ## Roadmap
 
-- [x] Java/Maven service foundations and CI configuration (validation tracked above)
-- [ ] Docker Compose, Kafka topics, service-owned PostgreSQL databases, Flyway
-- [ ] Payment API, idempotent intake and request outbox
+- [x] Java/Maven foundations (initial CI passed)
+- [ ] Docker Compose and persistence/messaging foundations (implemented; current validation pending)
+- [ ] Flyway domain migrations, Payment API, idempotent intake and request outbox
 - [ ] Processor, accounts, balanced opening postings and atomic journal
-- [ ] Outcome outbox, payment projection, duplicate and concurrent processing
+- [ ] Outcome outbox, payment projection, duplicates and concurrency
 - [ ] Retry, DLT, recovery and integration/acceptance tests
-- [ ] Angular operations dashboard, transactions and bounded Engineering Lab
+- [ ] Angular operations dashboard and bounded Engineering Lab
 - [ ] Event monitoring and infrastructure health UI
 - [ ] Kubernetes, Jenkins, security and observability
-- [ ] Reproducible load tests, final validation, run/deployment instructions
-
-Public hosting, infrastructure budget and deployment environment remain undecided.
+- [ ] Reproducible load tests, final validation and deployment docs
 
 ## References
 
 - [Architecture](../architecture/overview.md)
-- [Payment processing rules](../business-rules/payment-processing.md)
+- [Business rules](../business-rules/payment-processing.md)
 - [Event contracts](../event-contracts/payment-events-v1.md)
 
-Update this file after each meaningful batch; see AGENTS.md.
+Update this checkpoint after each meaningful batch; see AGENTS.md.
