@@ -1,6 +1,8 @@
 """Own the JVM processes for the isolated, disposable End-to-End CI stack."""
 
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 import json
 import os
 import tempfile
@@ -374,6 +376,48 @@ def security_acceptance():
     print("PASS: JWT login, unauthenticated and forbidden requests, cross-caller isolation and scoped idempotency", flush=True)
 
 
+def concurrent_idempotency_acceptance():
+    # The suite owns this disposable stack. Never run against shared data.
+    # The console opt-in is separate from the ordinary authenticated payment API.
+    assert http("/api/v1/operations/lab/availability")[1]["enabled"] is False
+    auth_headers()  # Warm token before starting concurrent requests.
+    source_before = Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'"))
+    destination_before = Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'"))
+    count_before = int(db("ledger-db", "SELECT count(*) FROM ledger_journal WHERE kind = 'PAYMENT'"))
+    key = "lab-" + str(uuid.uuid4())
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": "1.00", "currency": "BRL"}
+
+    def submit(_):
+        started = time.monotonic()
+        status, payment = http("/api/v1/payments", body, key)
+        assert status == 202
+        return str(uuid.UUID(payment["id"])), (time.monotonic() - started) * 1000
+
+    started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(submit, range(12)))
+    elapsed = (time.monotonic() - started) * 1000
+    ids = {payment_id for payment_id, _ in results}
+    assert len(ids) == 1, ids
+    payment_id = ids.pop()
+    completed = await_status(payment_id, "COMPLETED")
+    assert completed["journalId"]
+    assert db("payments-db", f"SELECT count(*) FROM payments WHERE caller_scope = 'local-demo' AND idempotency_key = '{key}'") == "1"
+    assert db("payments-db", f"SELECT count(*) FROM payment_outbox WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_entries WHERE payment_id = '{payment_id}'") == "2"
+    assert int(db("ledger-db", "SELECT count(*) FROM ledger_journal WHERE kind = 'PAYMENT'")) == count_before + 1
+    assert Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'")) == source_before - Decimal("1.00")
+    assert Decimal(db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'")) == destination_before + Decimal("1.00")
+    with urllib.request.urlopen(urllib.request.Request(
+            "http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation",
+            headers=auth_headers()), timeout=10) as response:
+        assert json.load(response)["consistent"]
+    print(f"PASS: concurrent idempotency experiment: 12 HTTP acceptances, 4 workers, one identity, one journal pair; "
+          f"submission window {elapsed:.1f} ms, max request {max(ms for _, ms in results):.1f} ms", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -390,6 +434,7 @@ def main():
         read_api_acceptance()
         event_monitor_acceptance()
         security_acceptance()
+        concurrent_idempotency_acceptance()
 
 
 if __name__ == "__main__":
