@@ -50,6 +50,8 @@ management:
         enabled: true
 
 payment:
+  messaging:
+    enabled: ${OUTCOME_CONSUMER_ENABLED:true}
   outbox:
     scheduler:
       enabled: ${OUTBOX_SCHEDULER_ENABLED:true}

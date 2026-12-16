@@ -43,6 +43,15 @@ public class Payment {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "journal_id")
+    private UUID journalId;
+
+    @Column(name = "reason_code", length = 40)
+    private String reasonCode;
+
+    public UUID getJournalId() { return journalId; }
+    public String getReasonCode() { return reasonCode; }
+
     protected Payment() {
     }
 
