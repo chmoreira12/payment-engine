@@ -69,6 +69,44 @@ def request_event(payment_id, amount):
                                    "amount": amount, "currency": "BRL"}})
 
 
+def broker_recovery():
+    # Only the disposable CI stack may be deliberately interrupted.
+    subprocess.run(["docker", "compose", "stop", "-t", "10", "kafka"],
+                   check=True, timeout=30)
+    try:
+        body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+                "amount": "50.00", "currency": "BRL"}
+        status, payment = http("/api/v1/payments", body, "outage-" + str(uuid.uuid4()))
+        assert status == 202 and payment["status"] == "PENDING", payment
+        payment_id = str(uuid.UUID(payment["id"]))
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            failures = db("payments-db", f"SELECT failure_count FROM payment_outbox WHERE payment_id = '{payment_id}'")
+            if int(failures) > 0:
+                break
+            time.sleep(1)
+        else:
+            raise AssertionError("Relay did not observe broker outage")
+        assert db("payments-db", f"SELECT published_at IS NULL FROM payment_outbox WHERE payment_id = '{payment_id}'") == "t"
+        assert http("/api/v1/payments/" + payment_id)[1]["status"] == "PENDING"
+        assert db("ledger-db", f"SELECT count(*) FROM processed_payments WHERE payment_id = '{payment_id}'") == "0"
+        assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "500.00"
+        event_id = db("payments-db", f"SELECT event_id FROM payment_outbox WHERE payment_id = '{payment_id}'")
+        print("PASS: actual broker outage preserves pending payment and unpublished event", flush=True)
+    finally:
+        subprocess.run(["docker", "compose", "up", "-d", "--wait", "--wait-timeout", "180", "kafka"],
+                       check=True, timeout=210)
+
+    completed = await_status(payment_id, "COMPLETED")
+    assert completed["journalId"]
+    assert db("payments-db", f"SELECT event_id FROM payment_outbox WHERE payment_id = '{payment_id}'") == event_id
+    assert db("payments-db", f"SELECT published_at IS NOT NULL FROM payment_outbox WHERE payment_id = '{payment_id}'") == "t"
+    assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "1"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "450.00"
+    assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "550.00"
+    print("PASS: broker restart recovers original event and settles once", flush=True)
+
+
 def main():
     assert db("ledger-db", "SELECT count(*) FROM processed_payments") == "0", "Requires fresh demo stack"
     assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "1000.00"
@@ -118,7 +156,8 @@ def main():
     assert db("ledger-db", "SELECT count(*) FROM processed_payments") == "2"
     assert db("ledger-db", "SELECT count(*) FROM outcome_outbox") == "2"
     assert db("payments-db", "SELECT count(*) FROM payments") == "2"
-    print("PASS: end-to-end settlement, insufficient funds, duplicates, conflicts and DLT")
+    print("PASS: end-to-end settlement, insufficient funds, duplicates, conflicts and DLT", flush=True)
+    broker_recovery()
 
 
 if __name__ == "__main__":
