@@ -116,7 +116,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Ledger API clients: Frontend CI #11 (49698411473) completed success. Tests  14 passed (14).
 - Accounts & ledger page: Frontend CI #12 (49698532611): completed success; production build and 17 Vitest tests passed (7 files, job 153089770805)
 - EventApi: Frontend CI #13 (49699451068) completed success; production build and 18 Vitest tests passed (8 files, job 153092887768).
-- Event Monitor: Frontend CI #14 (49699596867): in_progress, pending.
+- Event Monitor: Frontend CI #14 (49699596867): completed success; production build and 21 Vitest tests passed (9 files, job 153093381346).
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
 - Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Event Monitor component validation as recorded above; no coverage percentage or load metrics measured.
 
@@ -126,7 +126,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Inspect Frontend CI #14 for 3a1770af456760c7dc62f9ef2a60d5c917939cb9; confirm component tests and fix actual failures. Then implement Infrastructure read-only service health/runtime diagnostics and bounded Engineering Lab, without exposing arbitrary infrastructure controls.
+1. Event Monitor Frontend CI #14 passed. Implement Infrastructure read-only service health/runtime diagnostics and bounded Engineering Lab, without exposing arbitrary infrastructure controls.
 2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
@@ -151,7 +151,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Transactions (build and 13 frontend tests passed)
 - [ ] Live proxy/browser acceptance
 - [x] Accounts & ledger (build and unit tests passed)
-- [ ] Event Monitor (implemented; component CI evidence above)
+- [x] Event Monitor (build and unit tests passed)
 - [ ] Infrastructure and Engineering Lab
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
