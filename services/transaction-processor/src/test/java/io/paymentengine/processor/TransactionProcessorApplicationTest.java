@@ -1,6 +1,9 @@
 package io.paymentengine.processor;
 
 import org.junit.jupiter.api.Test;
+import io.paymentengine.processor.query.LedgerQueryService;
+import io.paymentengine.processor.query.AccountSnapshot;
+import io.paymentengine.processor.query.StatementEntry;
 import io.paymentengine.processor.reconciliation.LedgerPaymentQueryService;
 import io.paymentengine.processor.reconciliation.LedgerReconciliationService;
 import io.paymentengine.processor.application.TransactionProcessingService;
@@ -340,6 +343,37 @@ class TransactionProcessorApplicationTest {
         assertThat(rejectedSnapshot.status()).isEqualTo("REJECTED");
         assertThat(rejectedSnapshot.reasonCode()).isEqualTo("INSUFFICIENT_FUNDS");
         assertThat(rejectedSnapshot.journalId()).isNull();
+    }
+
+    @Autowired
+    private LedgerQueryService ledgerQuery;
+
+    @Test
+    void readsCustomerBalancesAndPaginatedStatementsFromJournal() {
+        var accounts = seed("1000.00");
+        var payment = instruction(accounts, "125.00");
+        processor.process(payment);
+        assertThat(ledgerQuery.account(accounts.source()).balance()).isEqualTo("875.00");
+        assertThat(ledgerQuery.account(accounts.destination()).balance()).isEqualTo("125.00");
+        assertThatThrownBy(() -> ledgerQuery.account(accounts.clearing()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+
+        var page = ledgerQuery.statement(accounts.source(), 0, 1, null, null, null);
+        assertThat(page.hasNext()).isTrue();
+        assertThat(page.items()).extracting(StatementEntry::paymentId).containsExactly(payment.paymentId());
+        assertThat(page.items()).extracting(StatementEntry::direction).containsExactly("DEBIT");
+        var opening = ledgerQuery.statement(accounts.source(), 1, 1, null, null, null);
+        assertThat(opening.hasNext()).isFalse();
+        assertThat(opening.items()).extracting(StatementEntry::kind).containsExactly("OPENING");
+        assertThat(ledgerQuery.statement(accounts.destination(), 0, 20, null, null,
+                LedgerQueryService.Direction.CREDIT).items())
+                .extracting(StatementEntry::amount).containsExactly("125.00");
+        assertThat(ledgerQuery.statement(accounts.destination(), 0, 20, null, null,
+                LedgerQueryService.Direction.DEBIT).items()).isEmpty();
+        assertThat(ledgerQuery.accounts(0, 100).items()).extracting(AccountSnapshot::id)
+                .contains(accounts.source(), accounts.destination()).doesNotContain(accounts.clearing());
+        assertThatThrownBy(() -> ledgerQuery.statement(accounts.source(), 0, 101, null, null, null))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
     @LocalServerPort
