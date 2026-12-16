@@ -294,8 +294,8 @@ class PaymentServiceApplicationTest {
         });
         var tx = new TransactionTemplate(transactionManager);
 
-        assertThat(tx.execute(status -> failingWorker.relayNext()))
-                .isEqualTo(OutboxRelayWorker.Result.DEFERRED);
+        OutboxRelayWorker.Result result = tx.execute(status -> failingWorker.relayNext());
+        assertThat(result).isEqualTo(OutboxRelayWorker.Result.DEFERRED);
         assertThat(isPublished(eventId)).isFalse();
         assertThat(jdbc.queryForObject("select failure_count from payment_outbox where event_id = ?",
                 Long.class, eventId)).isEqualTo(1L);
