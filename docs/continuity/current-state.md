@@ -1,49 +1,63 @@
 # Development handoff
 
-Last updated: 2026-12-15
+Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest project baseline before continuity documentation: 5021a7548c327f77f31347f875ded4e6e48a2f3d (docs(kafka): specify versioned payment event contracts)
+Latest implementation commit: 1a5dbb364a5b511c7f8692d0b09d51afb0d99962 (ci(backend): verify both Maven services independently)
+Latest setup documentation commit: d876096a7e31e8d67879d53fd6b5facc69c7e202
 
-Read [AGENTS.md](../../AGENTS.md) first. Inspect current branch/HEAD and commits newer than this baseline; this checkpoint does not claim to be the current remote HEAD.
+Read [AGENTS.md](../../AGENTS.md) first. Inspect current branch/HEAD and commits newer than the implementation checkpoint.
 
 ## Objective
 
-Deliver an independently demonstrable, event-driven financial payment processing portfolio project with small business scope and deep engineering: Java/Spring Boot, Angular, separate service databases, Kafka, Docker, Kubernetes, CI, correctness and observability. Real engineering, fictional money. The owner intends to study the system later commit by commit; preserve granular Conventional Commits and explain architectural choices. No knowledge of any bank's internal architecture is assumed.
+An independently demonstrable, event-driven financial payment portfolio project: small business scope, deep engineering, fictional money. Preserve granular Conventional Commits for the owner's later study. No claims about any bank's internal architecture.
 
-## Completed (documentation only)
+## Completed
 
-- d680e9634b852d9e2eb97c36fa5ec1ca92200366 — project README.
-- b432cce0e5481b335a3836bbe645c068f5992935 — service boundaries and event flow.
-- ef619715627bc34003ec6e762646cc1f056058f1 — financial invariants and lifecycle.
-- 5021a7548c327f77f31347f875ded4e6e48a2f3d — versioned Kafka event contracts.
+- Initial design: README, architecture, business invariants and versioned Kafka event contracts; continuity instructions.
+- 080e020d120defb98b47541d998106d2415f005f — root .gitignore.
+- 3a5c3cef882690314b9a3541a56cac4894b1b50d — services/payment-service: independent Maven POM, Spring Boot entry point, application.yml and HTTP health smoke test.
+- 5007feac1268e0456b410b6a4b5359dd6dcdc8b2 — services/transaction-processor: equivalent independent scaffold.
+- 1a5dbb364a5b511c7f8692d0b09d51afb0d99962 — .github/workflows/backend-ci.yml: two independent Maven verify jobs, Java 21, push/PR and manual dispatch.
+- d876096a7e31e8d67879d53fd6b5facc69c7e202 — README bootstrap and health commands.
 
-The baseline design documents and repository access have been checked through the GitHub connector. No application code, executable service, infrastructure, database schema, build or automated test exists yet. No runtime validation has been performed.
+## Decisions
 
-## Next action
+Spring Boot 4.0.10 pinned in both independent Maven POMs, Java 21, Web MVC, Actuator and test starter. No root aggregator, database or Kafka dependency yet; add dependencies together with infrastructure and corresponding validation. Service packages io.paymentengine.payment and io.paymentengine.processor. Default HTTP ports 8081/8082, override via SERVER_PORT. Actuator health/info only, no details, probes enabled. Real HTTP health tests use a random port and Java HttpClient. No business endpoints or payment logic yet.
 
-Scaffold Java 21 / Maven / Spring Boot projects under services/payment-service and services/transaction-processor. Choose and pin compatible versions; give each application an independently executable build and minimal context/health test without requiring external infrastructure at bootstrap. Keep build/scaffolding concerns distinct from business implementation. Add appropriate ignore rules and initial CI build checks when tooling permissions permit. Validate with actual Maven commands or CI evidence; record checks not run.
+## Actual validation
 
-## Roadmap (planned, not implemented)
+- GitHub compare against cfcf7b36be9f6d6afea110a69c438b006a4d69d1 confirmed all scaffolding files and workflow on main without unrelated changes.
+- Local tool runtime has JDK 21, no Maven executable and no Docker command. No local build/test executed.
+- GitHub workflow is registered and active. First run: https://github.com/chmoreira12/payment-engine/actions/runs/49679215819 ; last observed status: in_progress; conclusion: not available. Recheck live status and job logs before claiming successful builds or adding dependencies.
+- No financial guarantees, Kafka, database or load tests verified.
 
-- [ ] Java/Maven service foundations and basic CI checks
-- [ ] Docker Compose: Kafka topics, PostgreSQL service-owned databases, Flyway
+## Run locally
+
+From the repository root with JDK 21 and Maven installed:
+- mvn -f services/payment-service/pom.xml clean verify
+- mvn -f services/transaction-processor/pom.xml clean verify
+- Start each in a separate terminal using the same -f path and spring-boot:run.
+- curl http://localhost:8081/actuator/health and curl http://localhost:8082/actuator/health; expected status UP.
+
+## Next concrete action
+
+Inspect Backend CI run 49679215819, fix any actual build/test failures in a scoped commit, and record the outcome. Then introduce local Docker Compose for a pinned PostgreSQL and Kafka broker (KRaft), separate databases/credentials, explicit v1 topics, health checks and documented demo-only settings. Add service persistence/messaging dependencies and Flyway migrations incrementally; keep health smoke tests isolated or provide Testcontainers-based integration tests. Validate compose config and startup when Docker is available; don't claim unexecuted checks.
+
+## Roadmap
+
+- [x] Java/Maven service foundations and CI configuration (validation tracked above)
+- [ ] Docker Compose, Kafka topics, service-owned PostgreSQL databases, Flyway
 - [ ] Payment API, idempotent intake and request outbox
 - [ ] Processor, accounts, balanced opening postings and atomic journal
 - [ ] Outcome outbox, payment projection, duplicate and concurrent processing
 - [ ] Retry, DLT, recovery and integration/acceptance tests
 - [ ] Angular operations dashboard, transactions and bounded Engineering Lab
 - [ ] Event monitoring and infrastructure health UI
-- [ ] Kubernetes, Jenkins, GitHub Actions, security and observability
+- [ ] Kubernetes, Jenkins, security and observability
 - [ ] Reproducible load tests, final validation, run/deployment instructions
 
-## Validation and blockers
-
-- Repository read and push permissions were confirmed at project initialization.
-- Documentation commits were returned successfully by GitHub.
-- Direct execution of Maven/Docker in the user's environment is not established from this chat; use CI or explicitly ask the owner to run a command when necessary.
-- No performance or reliability claim has been verified.
-- Public hosting, infrastructure budget and deployment environment have not been chosen.
+Public hosting, infrastructure budget and deployment environment remain undecided.
 
 ## References
 
@@ -51,4 +65,4 @@ Scaffold Java 21 / Maven / Spring Boot projects under services/payment-service a
 - [Payment processing rules](../business-rules/payment-processing.md)
 - [Event contracts](../event-contracts/payment-events-v1.md)
 
-Update this file after each meaningful batch; see AGENTS.md for the required fields.
+Update this file after each meaningful batch; see AGENTS.md.
