@@ -9,7 +9,7 @@ Status: proposed contract. Examples use fictional identifiers.
 | payments.requested.v1 | payment-service | transaction-processor-v1 | sourceAccountId |
 | payments.outcomes.v1 | transaction-processor | payment-service-v1 | paymentId |
 
-The development baseline will use three partitions per primary topic, one broker, and replication factor one. These are local demonstration settings, not production durability settings. Use UTF-8 JSON. Topic provisioning must be explicit. DLT records are operational artifacts and must not trigger automatic financial reposting.
+The development baseline uses three partitions per primary and .dlt topic, one broker, and replication factor one. The .dlt topics are payments.requested.v1.dlt and payments.outcomes.v1.dlt; failed records retain their original key and value. These are local demonstration settings, not production durability settings. Use UTF-8 JSON. Topic provisioning must be explicit. DLT records are operational artifacts and must not trigger automatic financial reposting.
 
 ## Envelope
 

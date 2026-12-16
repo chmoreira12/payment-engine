@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** local infrastructure, payment intake, request outbox relay and ledger settlement domain implemented. See the development checkpoint for CI evidence; Kafka request consumption, outcome relay and outcome consumption remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. Security, operations console and production-like deployment remain pending.
 
 ## Purpose
 
@@ -95,7 +95,7 @@ curl http://localhost:8082/actuator/health
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list
 ```
 
-Expected health status: UP. Expected application topics: payments.requested.v1 and payments.outcomes.v1. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API and request outbox relay are implemented; the relay publishes PaymentRequested to Kafka when enabled. The Transaction Processor has a ledger and processing service, but no Kafka listener or outcome relay yet. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
+Expected health status: UP. Expected topics: payments.requested.v1, payments.outcomes.v1, payments.requested.v1.dlt and payments.outcomes.v1.dlt. Re-run kafka-init on existing local stacks to create the new DLT topics before starting the consumers. Override SERVER_PORT, DB_URL, DB_USERNAME or KAFKA_BOOTSTRAP_SERVERS per service if necessary. Flyway creates the payment intent and outbox tables in the Payment Service database. The Payment API and request outbox relay are implemented; the relay publishes PaymentRequested to Kafka when enabled. The Transaction Processor consumes requests, settles them and publishes outcomes; Payment Service consumes outcomes and updates the payment projection. Both services bind to loopback by default. The Payment Service binds to loopback by default (override SERVER_ADDRESS only in a controlled environment).
 
 Stop the local infrastructure without deleting data:
 
@@ -116,9 +116,9 @@ curl -i -X POST http://localhost:8081/api/v1/payments \
   -d '{"sourceAccountId":"44d56a27-c613-448d-8b31-95e4545d5dd9","destinationAccountId":"ae6a2490-ef7f-4ec8-acaf-789322db9b6d","amount":"500.00","currency":"BRL"}'
 ```
 
-Expected HTTP 202 Accepted with a Location header and a PENDING payment. Query the returned location with GET. Repeat the same key and canonical payload to retrieve the same payment; a different payload for the same key returns 409. The amount must be a positive decimal string (up to 17 integer digits, up to two decimal places, no exponent or redundant leading zeros); keys must match the ASCII pattern [A-Za-z0-9._:-] with length 1–128.
+Expected HTTP 202 Accepted with a Location header and the current payment status (initially PENDING for a new request). Query the returned location with GET. Repeat the same key and canonical payload to retrieve the same payment; a different payload for the same key returns 409. The amount must be a positive decimal string (up to 17 integer digits, up to two decimal places, no exponent or redundant leading zeros); keys must match the ASCII pattern [A-Za-z0-9._:-] with length 1–128.
 
-Payment intent and PaymentRequested outbox rows commit in one database transaction. The relay can publish the request event, but payments remain PENDING until Kafka request consumption and outcome propagation are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
+Payment intent and PaymentRequested outbox rows commit in one database transaction. The request relay publishes the event; the processor writes the financial outcome and its outbox atomically; the outcome relay publishes the result and Payment Service projects COMPLETED or REJECTED. Poll GET for the eventual result, including journalId or reasonCode. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
 
 ## Request outbox relay
 
@@ -132,10 +132,18 @@ See [relay design](docs/architecture/outbox-relay.md) for trade-offs and test co
 
 The processor database now has accounts, an append-only paired journal, a two-sided ledger_entries view, processed payment identities and an outcome outbox. Flyway seeds fictional account A (BRL 1000.00) and B (BRL 0.00) using a balanced opening journal against a non-customer clearing account. The processing service locks account rows in consistent UUID order and atomically commits the journal, balances, payment outcome and corresponding outbox event.
 
-No public endpoint invokes this processor, and the Kafka listener is not yet connected. The ledger can currently be exercised through the integration suite. See [ledger design](docs/architecture/financial-ledger.md) and the checkpoint for validation status.
+No public endpoint directly invokes this processor; it consumes validated requests from Kafka. The ledger can also be exercised through the integration suite. See [ledger design](docs/architecture/financial-ledger.md) and the checkpoint for validation status.
+
+## Kafka consumption and failure handling
+
+The request and outcome listeners validate v1 envelopes, UUIDs, types, payloads, and partition keys. Record acknowledgement follows successful completion of the local transactional service. A duplicate request with the same payment identity and immutable fields is safe; conflicting identities or terminal outcomes are quarantined. A terminal outcome includes a journal identifier or rejection reason, and cannot regress to PENDING.
+
+Consumer failures classified as retryable receive two retries at one-second intervals (three attempts including the initial delivery). Invalid contracts and conflicting identities go directly to the corresponding .dlt topic. Recovery requires successful DLT publication; a failed DLT send is not intentionally acknowledged. DLT is an operational quarantine, not a financial rejection or proof of no settlement. No automatic replay exists. See [messaging design](docs/architecture/kafka-payment-flow.md).
+
+Disable automatic listeners with REQUEST_CONSUMER_ENABLED=false (processor) or OUTCOME_CONSUMER_ENABLED=false (payment service). Disable the processor outcome relay with OUTCOME_RELAY_ENABLED=false.
 
 ## Continuous integration
 
 JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
 
-Backend CI builds and tests each service independently. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
+Backend CI builds and tests each service independently. End-to-End CI builds both runnable JARs and starts them on an isolated Compose stack; tests/e2e/payment_flow.py verifies settlement, rejection, duplicate and conflicting messages, DLT and database state. Do not run this scenario against a persistent or shared environment. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.

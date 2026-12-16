@@ -1,6 +1,6 @@
 # Financial ledger
 
-Status: implemented domain and tests; consult current-state.md for CI results. Kafka integration is pending.
+Status: implemented domain and tests; consult current-state.md for CI results. Kafka integration is implemented; see the checkpoint for validation.
 
 ## Accounting model
 
@@ -17,7 +17,7 @@ Flyway creates a clearing account, customer A (44d56a27-c613-448d-8b31-95e4545d5
 3. Lock both existing account rows by consistent Java UUID sort order, independent of transfer direction. Check existence, active flag, customer eligibility, currency, sufficient funds and destination numeric capacity.
 4. On success, insert journal, decrement source and increment destination. On business rejection, create no payment journal.
 5. Finalize processed_payments with terminal result and append one v1 outcome outbox event in the same PostgreSQL transaction. A failure rolls everything back. The PROCESSING claim exists only within that transaction under the supported service path.
-6. Later Kafka consumption will invoke the transactional service and acknowledge only after commit. The outcome relay is not implemented yet.
+6. Kafka consumption invokes the transactional service and acknowledges after commit. The outcome relay publishes the stored result; Payment Service projects it.
 
 ## Trade-offs
 
@@ -25,4 +25,4 @@ Flyway creates a clearing account, customer A (44d56a27-c613-448d-8b31-95e4545d5
 - No global chronological order across accounts, no overdraft, foreign exchange, fees or partial settlement. No guarantee of production-grade accounting or audit controls.
 - Durable deduplication is by payment ID, not event ID. An event may be redelivered. The stored outcome is returned without another outbox insertion.
 - Terminal states and journal are controlled by application writes and schema constraints. Least-privilege database roles, reconciliation, external auditing and operational controls remain future work.
-- Integration tests use isolated fictional accounts and actual PostgreSQL; concurrency workloads are bounded to 12 worker threads, with 100 distinct payments in the insufficient-funds test. A real Kafka-to-ledger flow is a separate future acceptance scenario.
+- Integration tests use isolated fictional accounts and actual PostgreSQL; concurrency workloads are bounded to 12 worker threads, with 100 distinct payments in the insufficient-funds test. A real Kafka-to-ledger flow is covered by the separate End-to-End CI scenario; see the checkpoint for actual results.
