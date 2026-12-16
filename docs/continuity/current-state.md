@@ -37,8 +37,8 @@ A small but technically substantial financial payment engine for the owner's por
 - Backend CI 49684695253 passed after JPA/Kafka/Testcontainers introduction; both jobs successful.
 - Infrastructure CI 49684592834 initially failed at Kafka startup. Adjusted volume to /var/lib/kafka/data and added failure diagnostics and masking. Rerun 49684812948 passed every relevant step (Compose startup, topic creation, authenticated DB checks and partition verification). Exact cause of first failure not proven.
 - Backend CI 49685403528 (payment schema/model) and 49685458016 (outbox schema/repository) completed successfully.
-- Payment API commit: run 49685531743: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49685531743).
-- Payment integration test commit: run 49685584779: in_progress, conclusion pending (https://github.com/chmoreira12/payment-engine/actions/runs/49685584779).
+- Payment API commit: run 49685531743: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685531743).
+- Payment integration test commit: run 49685584779: completed, conclusion success (both Maven jobs passed) (https://github.com/chmoreira12/payment-engine/actions/runs/49685584779).
 - No Maven/Docker execution directly in this chat runtime; rely on actual CI evidence. Inspect latest run before asserting payment invariants or starting the next milestone.
 - No payment settlement, financial concurrency, fault recovery, load testing or public deployment verified.
 
@@ -48,26 +48,26 @@ Follow README: cp .env.example .env, set distinct local-only passwords, docker c
 
 ## Next concrete action
 
-1. Recheck Backend CI run 49685584779 for the latest implementation, inspect job logs if failed, and fix with scoped commits. Record the actual outcome.
-2. Implement request outbox relay: bounded batch, safe multiple replicas (e.g. FOR UPDATE SKIP LOCKED with bounded broker acknowledgement timeout and local transaction, or recoverable claims), stable event ID, source account key, mark published only after broker ack, handle retry and crash/redelivery. Test against PostgreSQL and Kafka; no financial effects are implemented yet. Document ordering/throughput trade-offs.
-3. Implement Transaction Processor domain: accounts with balanced opening postings, processed payment identity, deterministic locking, double-entry journal and outcome outbox with atomic commit; add duplicate, balance, rollback and concurrency integration tests. Then wire Kafka consumer and outcomes, retry/DLT and reconciliation.
-4. Continue frontend, Kubernetes/Jenkins/observability and final demo in bounded stages.
+1. Implement request outbox relay: bounded batch, safe multiple replicas (e.g. FOR UPDATE SKIP LOCKED with bounded broker acknowledgement timeout and local transaction, or recoverable claims), stable event ID, source account key, mark published only after broker ack, handle retry and crash/redelivery. Test against PostgreSQL and Kafka; no financial effects are implemented yet. Document ordering/throughput trade-offs.
+2. Implement Transaction Processor domain: accounts with balanced opening postings, processed payment identity, deterministic locking, double-entry journal and outcome outbox with atomic commit; add duplicate, balance, rollback and concurrency integration tests. Then wire Kafka consumer and outcomes, retry/DLT and reconciliation.
+3. Add JaCoCo coverage reporting early, then SonarQube Community Build analysis and quality gates with the Jenkins/DevOps milestone; continue frontend, Kubernetes and observability in bounded stages.
 
 ## Roadmap
 
 - [x] Architecture, event contracts, Java/Maven and CI foundations
 - [x] Compose, PostgreSQL, Kafka and integration infrastructure (CI passed)
-- [ ] Payment intake, API idempotency and outbox persistence (implemented; latest CI status above)
+- [x] Payment intake, API idempotency and outbox persistence (CI passed)
 - [ ] Payment outbox relay and Kafka delivery
 - [ ] Processor, accounts, balanced opening postings and atomic journal
 - [ ] Outcome outbox, payment projection, duplicates and concurrency
 - [ ] Retry, DLT, recovery and integration/acceptance tests
 - [ ] Angular operations dashboard and bounded Engineering Lab
 - [ ] Event monitoring and infrastructure health UI
+- [ ] JaCoCo reports, SonarQube analysis and quality gates for both Java services
 - [ ] Kubernetes, Jenkins, security and observability
 - [ ] Reproducible load tests, final validation and deployment docs
 
-Public hosting, budget and deployment environment undecided.
+Public hosting, budget and deployment environment undecided. SonarQube and JaCoCo are now planned, not implemented. Prefer a separate local SonarQube Community Build instance with its own database, two independently analyzed project keys, main-branch analysis and local Jenkins integration. Native monorepo integration and PR analysis are edition-dependent; do not claim those capabilities. Use a reachable server or explicitly approved alternative for GitHub-hosted runners; do not expose the local server publicly by default. Record actual coverage and quality gate results, with an initial target of 80% coverage on new code subject to review; no invented metrics or committed analysis tokens.
 
 ## References
 

@@ -17,7 +17,7 @@ Demonstrate how a small financial transaction platform can preserve monetary int
 
 ## Planned stack
 
-Java 21, Spring Boot, Maven, Spring Data JPA, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. Dependencies and versions will be pinned when introduced.
+Java 21, Spring Boot, Maven, Spring Data JPA, Spring Kafka, Flyway, Angular, TypeScript, PostgreSQL, Docker, Kubernetes, JUnit, Mockito, Testcontainers, JaCoCo, SonarQube, k6, GitHub Actions, Jenkins, Prometheus, Grafana and OpenTelemetry. Dependencies and versions will be pinned when introduced.
 
 ## Delivery milestones
 
@@ -121,5 +121,7 @@ Expected HTTP 202 Accepted with a Location header and a PENDING payment. Query t
 Payment intent and PaymentRequested outbox rows commit in one database transaction. They remain pending until the relay and processor are implemented. A 202 does not imply settlement or validation of account existence, available balance or risk. The integration suite uses PostgreSQL to exercise concurrent requests, conflicts, invalid amounts, event contents and rollback.
 
 ## Continuous integration
+
+Planned quality milestone: generate JaCoCo coverage reports for both Maven services, analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
 
 Backend CI builds and tests each service independently. Infrastructure CI checks Compose configuration, starts databases and Kafka, verifies authenticated database connections and topic partition counts, then removes CI-only volumes. Consult [Actions](https://github.com/chmoreira12/payment-engine/actions) for real execution results; see the [development checkpoint](docs/continuity/current-state.md) for the latest observed state.
