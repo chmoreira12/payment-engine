@@ -7,6 +7,8 @@ on:
       - 'compose.yaml'
       - 'compose.apps.yaml'
       - 'compose.observability.yaml'
+      - 'compose.tracing.yaml'
+      - 'infrastructure/tracing/**'
       - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
       - 'services/**/.dockerignore'
@@ -21,6 +23,8 @@ on:
       - 'compose.yaml'
       - 'compose.apps.yaml'
       - 'compose.observability.yaml'
+      - 'compose.tracing.yaml'
+      - 'infrastructure/tracing/**'
       - 'infrastructure/observability/**'
       - 'services/**/Dockerfile'
       - 'services/**/.dockerignore'
@@ -113,26 +117,32 @@ jobs:
           echo "METRICS_SCRAPE_PASSWORD=$metrics" >> "$GITHUB_ENV"
           echo "GRAFANA_ADMIN_PASSWORD=$grafana" >> "$GITHUB_ENV"
       - name: Validate application configuration
-        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml config --quiet
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml config --quiet
       - name: Build application images
-        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml build
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml build
       - name: Start complete disposable stack
         id: stack
-        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml up -d --wait --wait-timeout 240 console prometheus grafana
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml up -d --wait --wait-timeout 240 console prometheus grafana otel-collector tempo
       - name: Verify non-root runtime users
         run: |
           for service in payment-service transaction-processor console; do
-            test "$(docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml exec -T "$service" id -u)" != 0
+            test "$(docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml exec -T "$service" id -u)" != 0
           done
       - name: Verify containerized application flow
+        env:
+          TRACE_ID_FILE: /tmp/payment-engine-trace-id
         run: python3 tests/containers/smoke.py
       - name: Verify protected metrics and Grafana provisioning
         run: python3 tests/containers/observability.py
+      - name: Verify distributed trace in Tempo and Grafana
+        env:
+          TRACE_ID_FILE: /tmp/payment-engine-trace-id
+        run: python3 tests/containers/tracing.py
       - name: Diagnostics
         if: failure() && steps.stack.outcome != 'skipped'
         run: |
-          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml ps -a
-          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml logs --no-color --tail 80
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml ps -a
+          docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml logs --no-color --tail 80
       - name: Remove disposable stack
         if: always() && steps.stack.outcome != 'skipped'
-        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml down -v
+        run: docker compose -f compose.yaml -f compose.apps.yaml -f compose.observability.yaml -f compose.tracing.yaml down -v

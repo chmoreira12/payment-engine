@@ -10,6 +10,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 import uuid
+from pathlib import Path
 
 BASE = "http://127.0.0.1:8080"
 A = "44d56a27-c613-448d-8b31-95e4545d5dd9"
@@ -68,6 +69,7 @@ def main():
     status, headers, raw = request(path, body=body, token=token, key=key)
     assert status == 202
     first = json.loads(raw)
+    trace_id = headers.get('X-Trace-Id')
     location = urlsplit(headers["Location"])
     assert location.path == path + "/" + first["id"]
     assert not location.netloc or location.netloc == "127.0.0.1:8080"
@@ -88,6 +90,9 @@ def main():
     assert api("/ledger-api/api/v1/accounts/" + B, token=token)["balance"] == "5.00"
     assert api("/ledger-api/api/v1/operations/ledger/reconciliation", token=token)["consistent"]
     assert api(path + "?page=0&size=10", token=token)["totalElements"] == 1
+    if os.environ.get("TRACE_ID_FILE"):
+        assert trace_id and re.fullmatch(r"[0-9a-f]{32}", trace_id) and int(trace_id, 16) != 0
+        Path(os.environ["TRACE_ID_FILE"]).write_text(trace_id, encoding="ascii")
     print("PASS: non-root container stack serves Angular assets and deep links; same-origin health, JWT, idempotent payment, ledger and reconciliation verified")
 
 
