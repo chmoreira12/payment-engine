@@ -276,6 +276,46 @@ def read_api_acceptance():
     print("PASS: HTTP history pagination and filters, customer balances, ledger statements and reconciliation", flush=True)
 
 
+def event_monitor_acceptance():
+    base = "/api/v1/operations/outbox"
+
+    def ledger_get(path):
+        with urllib.request.urlopen("http://127.0.0.1:8082" + path, timeout=10) as response:
+            return json.load(response)
+
+    # A terminal payment can become visible just before its relay marks the
+    # outcome published, so poll the durable publication state.
+    deadline = time.monotonic() + 30
+    while True:
+        requests = http(base + "?state=PUBLISHED&size=100")[1]["items"]
+        outcomes = ledger_get(base + "?state=PUBLISHED&size=100")["items"]
+        if len(requests) == len(outcomes) == 7:
+            break
+        assert time.monotonic() < deadline, "Expected seven published requests and outcomes"
+        time.sleep(0.5)
+
+    assert {row["paymentId"] for row in requests} == {row["paymentId"] for row in outcomes}
+    assert {row["eventType"] for row in requests} == {"PaymentRequested"}
+    assert sum(row["eventType"] == "PaymentCompleted" for row in outcomes) == 6
+    assert sum(row["eventType"] == "PaymentRejected" for row in outcomes) == 1
+    assert any(row["failureCount"] > 0 for row in requests), "Broker outage history must remain visible"
+    for row in requests + outcomes:
+        assert row["state"] == "PUBLISHED" and row["publishedAt"] and row["nextAttemptAt"] is None
+        assert "payload" not in row
+
+    payment_id = requests[0]["paymentId"]
+    request = http(base + "?paymentId=" + payment_id)[1]["items"][0]
+    outcome = ledger_get(base + "?paymentId=" + payment_id)["items"][0]
+    assert request["eventKey"] == SOURCE and outcome["eventKey"] == payment_id
+    assert http(base + "/" + request["eventId"])[1] == request
+    assert ledger_get(base + "/" + outcome["eventId"]) == outcome
+    assert http(base + "?size=1")[1]["hasNext"] is True
+    assert ledger_get(base + "?size=1")["hasNext"] is True
+    assert http(base + "?state=RETRY_PENDING")[1]["items"] == []
+    assert ledger_get(base + "?state=PENDING")["items"] == []
+    print("PASS: correlated request/outcome outbox metadata, pagination, publication state and retry history", flush=True)
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -290,6 +330,7 @@ def main():
         commit_window_recovery(processor)
         ledger_database_recovery()
         read_api_acceptance()
+        event_monitor_acceptance()
 
 
 if __name__ == "__main__":
