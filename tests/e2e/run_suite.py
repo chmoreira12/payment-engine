@@ -2,6 +2,10 @@
 
 import contextlib
 import json
+import os
+import tempfile
+import zipfile
+from pathlib import Path
 import subprocess
 import time
 import urllib.error
@@ -18,12 +22,18 @@ class Service:
         self.log = log
         self.process = None
 
-    def start(self):
+    def launch(self, command=None):
         assert self.process is None
+        if command is None:
+            command = ["java", "-jar", f"services/{self.name}/target/{self.name}-0.1.0-SNAPSHOT.jar"]
         with open(self.log, "a", encoding="utf-8") as output:
-            self.process = subprocess.Popen(
-                ["java", "-jar", f"services/{self.name}/target/{self.name}-0.1.0-SNAPSHOT.jar"],
-                stdout=output, stderr=subprocess.STDOUT)
+            self.process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
+
+    def start(self, command=None):
+        self.launch(command)
+        self.await_health()
+
+    def await_health(self):
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
@@ -120,6 +130,64 @@ def payment_database_recovery():
     print("PASS: payment database outage prevents durable acceptance; same key succeeds after recovery", flush=True)
 
 
+def commit_window_recovery(processor):
+    processor.stop()
+    body = {"sourceAccountId": SOURCE, "destinationAccountId": DESTINATION,
+            "amount": "25.00", "currency": "BRL"}
+    status, pending = http("/api/v1/payments", body, "commit-window-" + str(uuid.uuid4()))
+    assert status == 202 and pending["status"] == "PENDING", pending
+    payment_id = str(uuid.UUID(pending["id"]))
+
+    # Use only compiled test classes plus the exact application dependencies.
+    # No fault endpoint or crash flag is added to the production application.
+    target = Path("services/transaction-processor/target").resolve()
+    with tempfile.TemporaryDirectory(prefix="commit-window-") as temp:
+        directory = Path(temp)
+        with zipfile.ZipFile(target / "transaction-processor-0.1.0-SNAPSHOT.jar") as archive:
+            for entry in archive.namelist():
+                if entry.startswith("BOOT-INF/lib/") and entry.endswith(".jar"):
+                    archive.extract(entry, directory)
+        classpath = os.pathsep.join([str(target / "test-classes"), str(target / "classes"),
+                                     str(directory / "BOOT-INF/lib/*")])
+        crash_marker = directory / "crash.txt"
+        replay_marker = directory / "replay.txt"
+
+        def command(marker, crash):
+            return ["java", "-cp", classpath, "io.paymentengine.acceptance.CommitWindowHarness",
+                    "--processor.messaging.enabled=false",
+                    f"--processor.outbox.scheduler.enabled={str(not crash).lower()}",
+                    f"--acceptance.payment-id={payment_id}", f"--acceptance.marker={marker}",
+                    f"--acceptance.crash={str(crash).lower()}"]
+
+        processor.launch(command(crash_marker, True))
+        assert processor.process.wait(timeout=120) == 73, "Expected deliberate post-commit halt"
+        processor.stop()
+        original_record = crash_marker.read_text()
+        assert db("ledger-db", f"SELECT status FROM processed_payments WHERE payment_id = '{payment_id}'") == "COMPLETED"
+        journal = db("ledger-db", f"SELECT id FROM ledger_journal WHERE payment_id = '{payment_id}'")
+        event_id = db("ledger-db", f"SELECT event_id FROM outcome_outbox WHERE payment_id = '{payment_id}'")
+        assert journal and event_id
+        assert db("ledger-db", f"SELECT published_at IS NULL FROM outcome_outbox WHERE payment_id = '{payment_id}'") == "t"
+        assert http("/api/v1/payments/" + payment_id)[1]["status"] == "PENDING"
+        assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "375.00"
+        print("PASS: JVM halted after real ledger commit and before listener return", flush=True)
+
+        processor.start(command(replay_marker, False))
+        deadline = time.monotonic() + 90
+        while not replay_marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.5)
+        assert replay_marker.exists(), "Expected original Kafka record to be redelivered"
+        assert replay_marker.read_text() == original_record, "Expected identical topic, partition and offset"
+        assert await_status(payment_id, "COMPLETED")["journalId"] == journal
+        assert db("ledger-db", f"SELECT count(*) FROM ledger_journal WHERE payment_id = '{payment_id}'") == "1"
+        assert db("ledger-db", f"SELECT event_id FROM outcome_outbox WHERE payment_id = '{payment_id}'") == event_id
+        assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{SOURCE}'") == "375.00"
+        assert db("ledger-db", f"SELECT balance FROM accounts WHERE id = '{DESTINATION}'") == "625.00"
+        print("PASS: identical Kafka record redelivered after commit-window crash; no duplicate posting", flush=True)
+        processor.stop()
+    processor.start()
+
+
 def main():
     payment = Service("payment-service", 8081, "payment.log")
     processor = Service("transaction-processor", 8082, "processor.log")
@@ -131,6 +199,7 @@ def main():
         payment_flow()
         processor_recovery(processor)
         payment_database_recovery()
+        commit_window_recovery(processor)
 
 
 if __name__ == "__main__":
