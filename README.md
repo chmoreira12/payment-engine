@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console foundation, login, navigation and API-backed dashboard implemented; remaining financial modules and production-like deployment remain pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console foundation, login, navigation, API-backed dashboard and Transactions implemented; remaining financial modules and production-like deployment remain pending.
 
 ## Purpose
 
@@ -250,14 +250,14 @@ npm start
 
 Open http://127.0.0.1:4200 and sign in as local-demo or second-demo with the corresponding password from your local environment. Never put those credentials in frontend source or Angular environment files. The dev server proxies /payment-api/** to Payment Service (8081) and /ledger-api/** to Transaction Processor (8082), stripping the prefix. No backend CORS changes are needed.
 
-The JWT stays in memory, expires automatically, and is discarded on logout or page reload. Operator-only routes are hidden and guarded for payment-only users; backend authorization remains authoritative. Navigation includes Dashboard, Transactions, Accounts & ledger, Event Monitor, Engineering Lab and Infrastructure. Dashboard reads system-wide payment summary, request outbox backlog, ledger reconciliation, customer balances and the current caller's latest five payments directly from the protected APIs. It shows loading, empty and partial failure states, with manual refresh and independently observed snapshots. Other pages remain explicitly marked integration-pending.
+The JWT stays in memory, expires automatically, and is discarded on logout or page reload. Operator-only routes are hidden and guarded for payment-only users; backend authorization remains authoritative. Navigation includes Dashboard, Transactions, Accounts & ledger, Event Monitor, Engineering Lab and Infrastructure. Dashboard reads system-wide payment summary, request outbox backlog, ledger reconciliation, customer balances and the current caller's latest five payments directly from the protected APIs. It shows loading, empty and partial failure states, with manual refresh and independently observed snapshots. Transactions supports authenticated payment submission, caller-scoped history, status/account/UTC date filters, pagination and a bounded status watch. Other pages remain explicitly marked integration-pending.
 
 ```sh
 npm run build
 npm test
 ```
 
-Frontend CI installs pinned direct and transitive dependencies using the committed npm lockfile and npm ci, builds the production bundle, runs Vitest and uploads the build. See the checkpoint for the latest verification result. A production reverse proxy, browser-to-live-backend acceptance test and deployment hardening remain pending. See [console architecture](docs/architecture/operations-console.md).
+Frontend CI installs pinned direct and transitive dependencies using the committed npm lockfile and npm ci, builds the production bundle, runs Vitest and uploads the build. See the checkpoint for the latest verification result. Transactions generates a UUID idempotency key and saves the exact fictional request to subject-scoped sessionStorage before the POST. An unconfirmed response retains the original payload and key for explicit retry, including after reload of the same tab. No JWT, password or signing key is persisted. The form stays locked while a retry record exists. A valid HTTP 202 response releases the draft. Abandoning the draft does not cancel the payment; inspect history before deliberately using a new key. Storage loss, closing the tab or changing browsers can lose the retry record. Never use real data. A production reverse proxy, live proxy/browser acceptance test and deployment hardening remain pending. See [console architecture](docs/architecture/operations-console.md).
 
 ## Continuous integration
 
