@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
+import java.time.Instant;
+import io.paymentengine.payment.domain.PaymentStatus;
 import java.util.UUID;
 
 @RestController
@@ -31,6 +33,16 @@ public class PaymentController {
         return ResponseEntity.accepted()
                 .location(URI.create("/api/v1/payments/" + payment.getId()))
                 .body(PaymentResponse.from(payment));
+    }
+
+    @GetMapping
+    public PaymentPage list(@RequestParam(defaultValue = "0") int page,
+                            @RequestParam(defaultValue = "20") int size,
+                            @RequestParam(required = false) PaymentStatus status,
+                            @RequestParam(required = false) UUID accountId,
+                            @RequestParam(required = false) Instant from,
+                            @RequestParam(required = false) Instant to) {
+        return PaymentPage.from(service.list(DEMO_SCOPE, page, size, status, accountId, from, to));
     }
 
     @GetMapping("/{id}")

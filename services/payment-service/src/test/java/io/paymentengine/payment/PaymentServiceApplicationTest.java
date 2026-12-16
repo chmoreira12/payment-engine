@@ -399,6 +399,30 @@ class PaymentServiceApplicationTest {
         assertThat(isPublished(eventId)).isFalse();
     }
 
+    @Test
+    void listsScopedPaymentsWithStablePaginationAndFilters() {
+        var command = PaymentCommand.from(SOURCE, DESTINATION, "10.00", "BRL");
+        var older = service.submit("local-demo", "history-1", command);
+        var newer = service.submit("local-demo", "history-2", command);
+        service.submit("other-scope", "history-1", command);
+        jdbc.update("UPDATE payments SET created_at = now() - interval '2 days' WHERE id = ?", older.getId());
+        jdbc.update("UPDATE payments SET created_at = now() - interval '1 day' WHERE id = ?", newer.getId());
+
+        var first = service.list("local-demo", 0, 1, null, SOURCE, null, null);
+        assertThat(first.getTotalElements()).isEqualTo(2);
+        assertThat(first.getContent()).extracting(io.paymentengine.payment.domain.Payment::getId)
+                .containsExactly(newer.getId());
+        assertThat(service.list("local-demo", 1, 1, null, DESTINATION, null, null).getContent())
+                .extracting(io.paymentengine.payment.domain.Payment::getId).containsExactly(older.getId());
+        assertThat(service.list("local-demo", 0, 20,
+                io.paymentengine.payment.domain.PaymentStatus.COMPLETED, null, null, null).getTotalElements()).isZero();
+        assertThat(service.list("local-demo", 0, 20, null, null,
+                Instant.now().minusSeconds(129600), null).getContent())
+                .extracting(io.paymentengine.payment.domain.Payment::getId).containsExactly(newer.getId());
+        assertThatThrownBy(() -> service.list("local-demo", 0, 101, null, null, null, null))
+                .isInstanceOf(io.paymentengine.payment.domain.PaymentException.class);
+    }
+
     @LocalServerPort
     private int port;
 

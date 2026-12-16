@@ -12,6 +12,11 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import io.paymentengine.payment.domain.PaymentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -57,6 +62,27 @@ public class PaymentService {
                     "Idempotency-Key was already used with a different request");
         }
         return payment;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Payment> list(String scope, int page, int size, PaymentStatus status,
+                              UUID accountId, Instant from, Instant to) {
+        if (page < 0 || page > 10000 || size < 1 || size > 100
+                || (from != null && to != null && !from.isBefore(to))) {
+            throw new PaymentException(INVALID_REQUEST, "Invalid page, size or date range");
+        }
+        Specification<Payment> filter = (root, query, cb) -> {
+            var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
+            predicates.add(cb.equal(root.get("callerScope"), scope));
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (accountId != null) predicates.add(cb.or(cb.equal(root.get("sourceAccountId"), accountId),
+                    cb.equal(root.get("destinationAccountId"), accountId)));
+            if (from != null) predicates.add(cb.greaterThanOrEqualTo(root.<Instant>get("createdAt"), from));
+            if (to != null) predicates.add(cb.lessThan(root.<Instant>get("createdAt"), to));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return payments.findAll(filter, PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, "createdAt", "id")));
     }
 
     @Transactional(readOnly = true)
