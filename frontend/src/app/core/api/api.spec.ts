@@ -30,6 +30,20 @@ describe('typed service clients', () => {
     http.verify();
   });
 
+  it('submits an exact decimal string with the supplied idempotency key', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const api = TestBed.inject(PaymentApi);
+    const http = TestBed.inject(HttpTestingController);
+    const body = { sourceAccountId: 'a', destinationAccountId: 'b', amount: '99999999999999999.99', currency: 'BRL' as const };
+    api.create(body, 'same-key').subscribe();
+    const request = http.expectOne('/payment-api/api/v1/payments');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Idempotency-Key')).toBe('same-key');
+    expect(request.request.body).toEqual(body);
+    request.flush({}, { status: 202, statusText: 'Accepted' });
+    http.verify();
+  });
+
   it('formats large monetary strings without losing a cent', () => {
     expect(formatBrl('99999999999999999.99')).toBe('R$ 99.999.999.999.999.999,99');
     expect(formatBrl('-1000.00')).toBe('−R$ 1.000,00');

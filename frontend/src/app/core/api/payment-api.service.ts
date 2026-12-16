@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Payment, PaymentPage, PaymentStatus, PaymentSummary } from './models';
+import { CreatePayment, Payment, PaymentPage, PaymentStatus, PaymentSummary } from './models';
 
 export interface PaymentFilters {
   page?: number;
@@ -29,6 +29,12 @@ export class PaymentApi {
       if (value !== undefined) params = params.set(key, value);
     }
     return this.http.get<PaymentPage>(BASE + '/payments', { params, timeout: 10000 });
+  }
+
+  create(body: CreatePayment, key: string): Observable<Payment> {
+    return this.http.post<Payment>(BASE + '/payments', body, {
+      headers: { 'Idempotency-Key': key }, timeout: 15000,
+    });
   }
 
   find(id: string): Observable<Payment> {

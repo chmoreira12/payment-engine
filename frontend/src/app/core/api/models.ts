@@ -55,3 +55,10 @@ export interface LedgerReconciliation {
   readonly totalBalance: string;
   readonly consistent: boolean;
 }
+
+export interface CreatePayment {
+  readonly sourceAccountId: string;
+  readonly destinationAccountId: string;
+  readonly amount: string;
+  readonly currency: 'BRL';
+}
