@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 307585061d02de6311f9a8bb09221efe4df0e25c
+Latest implementation/test commit: 3480d75a57b392c302645cd612009fc09d9f48f2
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -77,6 +77,11 @@ Small but technically substantial financial payment engine for the owner's Java 
 - e6f5022ebe8c971ded409763dbb3dcf11fa27a9f — second lab experiment in the existing operator UI, shared opt-in/consent/run reservation, observed counts/balances/terminal timing, same per-attempt table.
 - 307585061d02de6311f9a8bb09221efe4df0e25c — disposable E2E contention scenario: restore seed balance distribution through an ordinary reverse transfer, preserve prior journals, submit 100 distinct requests with eight workers, verify exact scoped identities/outboxes/processed results/journal pairs/balances and reconciliation.
 
+- 813cc6a4638cda5ab73f97918b454f79c0cb319c — AsyncProcessing runner: 20 distinct BRL 5.00 intents, four concurrent submissions, observed payment/outbox progress and authoritative verification; three Vitest tests.
+- 2c3b50e88acd9d497f49af10a6b6d1a1f7d19536 — third lab option, live observed sample table and counts, shared consent/opt-in/reservation.
+- b9ec7e87cce066dd21682fe12240f48f78b99e1a — disposable E2E backlog test: stop owned processor, accept and publish 20 requests without ledger effects, restart and correlate all financial outcomes.
+- 3480d75a57b392c302645cd612009fc09d9f48f2 — explicitly wait for all durable outcome publication markers before verification; projection can precede relay's recorded acknowledgement.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
@@ -100,6 +105,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Infrastructure: six existing anonymous minimal Actuator probes via same-origin service prefixes (5s each), protected summary and reconciliation (10s each). One manual batch in flight, previous snapshots cleared on refresh, errors isolated, elapsed time is browser/proxy round trip, not server processing duration. HTTP 503 with structured DOWN/OUT_OF_SERVICE is a reported health state; generic HTTP errors are unverified, transport errors have no response. Default readiness/liveness do not prove dependency health. Local topology is static documented Compose configuration, not discovered runtime inventory. Outbox backlog is not Kafka lag; local reconciliation is not a cross-service audit. No direct broker/database/JVM/Kubernetes metrics, fault controls or new dependency/backend change.
 - Engineering Lab first experiment requires explicit backend opt-in (default false), operator, fresh idle isolated stack, zero payments/backlog, seed balances 1000/0 and consistent ledger. One fixed BRL 1.00 intent, 12 HTTP attempts, concurrency four, same key, no auto retry. Reserve key before dispatch in subject-scoped sessionStorage; no new run in same tab. Preflight is not an atomic isolation guarantee; ordinary payment API remains available and no server-wide workload cap exists. No other clients allowed. Closing tab/storage loss loses run record, not durable payments. Observe terminal projection within 30s after submission, then verify exact ledger result, debit and credit entries, balances, global count and reconciliation. Partial acceptance or unavailable observation is inconclusive, not business rejection. Timings are HTTP client/proxy observations, not load benchmarks. No automatic reset, public fault controls or new dependency.
 - Balance Contention shares the first lab's fresh-stack preflight and one-run per-tab reservation. Same fixed source/destination, 100 unique run-derived keys, BRL 100.00 per intent, at most eight POSTs in flight, no automatic retry. Poll a single bounded caller-scoped history page for exact terminal identities, 90s after submissions; then read each authoritative ledger result (eight concurrent, 60s bound) and both statement sides, balances, global counts and reconciliation. Pass requires 10 completed, 90 INSUFFICIENT_FUNDS with no journal, ten distinct balanced journal pairs, 0.00/1000.00 and consistent ledger. Missing evidence is inconclusive. Terminal observation timing includes polling delay, not exact settlement timestamps. UI preflight is not atomic isolation or a server quota; no other clients, no reset or arbitrary controls. Each experiment needs a fresh disposable stack and new tab. E2E runs after prior scenarios and rebalances via an audited reverse payment instead of deleting historical state, so it validates real backend behavior, not the exact fresh-stack browser flow.
+- Asynchronous Processing shares fresh-stack preflight and one-run reservation; 20 distinct keys, BRL 5.00 A→B, four concurrent POSTs, no automatic retries. After submissions, sample exact submitted IDs using three parallel reads (payment history, request/outcome outboxes) every second with non-overlapping polls, 60s observation bound. Display actual pending/completed/rejected and publication counts, not simulated transitions or Kafka offsets. Independent snapshots can miss intermediate states. Verify all 20 completed projections, distinct journal/event identities, expected topics/keys, both recorded broker acknowledgements, authoritative outcome identity, journal sides, balances 900.00/100.00, global counts and reconciliation. Incomplete evidence is inconclusive; invariant mismatch fails. No fault controls. The disposable E2E stops only its owned processor after contention, uses reverse direction B→A because prior run leaves B funded, verifies 20 published pending requests with zero ledger effects, restarts and checks 20 completed, 40 publication markers, 40 ledger entries and balances A=100.00/B=900.00. Not the browser flow, not a throughput benchmark.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -141,8 +147,12 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Concurrent HTTP E2E acceptance: End-to-End CI #20 (49700659088): completed success; actual log: 12 HTTP acceptances, 4 workers, one identity, one journal pair, submission window 48.5 ms, max HTTP 22.7 ms (job 153096895605), prior resilience checks passed. Backend #28: 14+15 tests, zero failures/errors/skips, both JaCoCo artifacts.
 - Balance contention runner: Frontend CI #19 (49790384919): completed, success.
 - Balance contention UI: Frontend CI #20 (49790465438): completed, success.
-- Balance contention real HTTP E2E: End-to-End CI #21 (49790531834): in_progress, pending.
+- Balance contention real HTTP E2E: End-to-End CI #21 (49790531834): completed success; job 153396640863 logs 100 acceptances, 8 workers, 10 completed, 90 insufficient-funds, 10 journal pairs, balances 0.00/1000.00; submission 233.5 ms, terminal observation 11663.8 ms, max HTTP 29.7 ms; prior scenarios passed.
 - New test evidence: 49790384919: Tests  34 passed (34); 49790465438: Tests  34 passed (34).
+- Async runner: Frontend CI #21 (49792649151): completed, success; 37 Vitest tests passed (job 153403908319).
+- Async UI: Frontend CI #22 (49792715344): completed, success; 37 Vitest tests passed (job 153404142251).
+- Async backlog/recovery E2E: End-to-End CI #22 (49792808796): in_progress, pending.
+- Outcome marker convergence E2E: End-to-End CI #23 (49792883899): in_progress, pending.
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
 - Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Engineering Lab validation as recorded above; observed HTTP timings are scenario measurements, not benchmark or coverage percentages.
 
@@ -152,7 +162,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Inspect Frontend CI #19/#20 and End-to-End CI for 307585061d02de6311f9a8bb09221efe4df0e25c; confirm real contention result and fix failures. Then implement distinct asynchronous processing and bounded measured throughput/latency scenarios with accurate workload/environment labels.
+1. Inspect End-to-End CI #22 and latest run for 3480d75a57b392c302645cd612009fc09d9f48f2; verify backlog/restart/publication marker evidence, fix actual failures. Next implement bounded throughput/latency workload with accurate measured percentiles and environment labels; distinguish submission from terminal observation and avoid production capacity claims.
 2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
@@ -180,8 +190,9 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Event Monitor (build and unit tests passed)
 - [x] Infrastructure (implemented; component CI evidence above)
 - [x] Engineering Lab concurrent idempotency (backend E2E and Angular tests passed)
-- [ ] Engineering Lab balance contention (implemented; CI evidence above)
-- [ ] Engineering Lab additional async/load scenarios and presentation of external fault tests
+- [x] Engineering Lab balance contention (backend E2E and Angular tests passed)
+- [ ] Engineering Lab asynchronous processing (Angular build/tests passed; E2E status above)
+- [ ] Engineering Lab throughput/latency and presentation of external fault tests
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
