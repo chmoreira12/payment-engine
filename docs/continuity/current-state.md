@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 0ebed105cf14d041e98b2a6a565589f60822193b
+Latest implementation/test commit: 38136108036e5d7eaf4a17dded9b9ebd4862b0b1
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -11,6 +11,8 @@ Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any
 Small but technically substantial financial payment engine for the owner's Java portfolio: fictional money, real distributed engineering, granular Conventional Commits for study. Not a clone of a bank or real Pix integration.
 
 ## Completed
+
+- Load CI #3 (49823403093) baseline and balanced succeeded. Balanced job 153511723735: sampled simultaneous peak 1190.983 MiB, no final OOM/restarts, 1000 completed, 2000 entries, 10 repeats and reconciliation true; 72.20 HTTP acceptances/s, P95 386.54ms, observed completion 121.31s. Compact job 153511724362 failed before k6 when Kafka exited 1; broker logs were not retained, root cause unknown. 3813610 adjusts compact Kafka limit 448→576 MiB, heap 192→256 MiB, internal topic defaults to five partitions, PostgreSQL limits 192→128 MiB each (same 1664 MiB total). Adds pre-cleanup Kafka logs and exit/OOM state. Compact revalidation pending; no hosting purchase.
 
 - Load CI #1 (49821441058, job 153504619790, artifact 17012650254) passed: 1000 accepted and completed, exact identities, 2000 entries, 10 same-key repeats, drained outboxes, balances 0/1000 and reconciliation true. 16 VUs, 224.51 HTTP acceptances/s, avg 70.58ms, P50 53.93ms, P95 114.20ms, P99 853.06ms, zero HTTP errors, submission 4.76s and observed terminal convergence 112.58s (8.88/s). Not production capacity.
 - 7991a4f — compact/balanced runtime budgets (1664/2752 MiB excluding transient init); ac97fce — Docker resource sampling, limit and final health/OOM/restart checks integrated with financial load; 0ebed10 — Load CI matrix. Experimental profiles implemented, constrained validation pending. No paid resources. See [resource profiles](../architecture/resource-profiles.md).
@@ -223,7 +225,7 @@ README has exact commands. Local Kubernetes: build the Compose application image
 
 ## Next concrete action
 
-1. Inspect latest Load CI matrix logs and JSON for baseline/compact/balanced; verify financial acceptance, enforced resource limits and sampled peaks. Investigate any failures. Compare results before selecting deployment budget. Host-wide RAM and CPU constraints are not simulated. No local Docker execution.
+1. Inspect Load CI following 3813610; verify compact financial acceptance, enforced limits and sampled peaks, or investigate preserved Kafka logs and OOM/exit state. Baseline and balanced already passed #3. Compare results before selecting deployment budget. Host-wide RAM and CPU constraints are not simulated. No local Docker execution.
 2. Consider a separate measured outbox scheduling experiment (baseline 10 attempts/tick, 1000ms delay) if useful; preserve durable transactions and correctness. No paid resources without owner approval.
 3. Complete final validation, study/deployment documentation and public deployment hardening. Jenkins deferred; browser execution and Sonar new-code enforcement pending. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work. Maintain granular commits and checkpoint.
 

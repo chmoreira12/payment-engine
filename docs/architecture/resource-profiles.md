@@ -8,9 +8,9 @@ The baseline Load CI #1 (49821441058, job 153504619790) passed 1000 payments, 20
 | --- | ---: | ---: |
 | Payment Service | 384 | 640 |
 | Transaction Processor | 384 | 640 |
-| Payments PostgreSQL | 192 | 320 |
-| Ledger PostgreSQL | 192 | 320 |
-| Kafka | 448 | 768 |
+| Payments PostgreSQL | 128 | 320 |
+| Ledger PostgreSQL | 128 | 320 |
+| Kafka | 576 | 768 |
 | Console | 64 | 64 |
 | Total | 1664 | 2752 |
 
@@ -29,4 +29,10 @@ LOAD_DISPOSABLE_CONFIRM=true LOAD_RESOURCE_PROFILE=balanced LOAD_REPORT_DIR=/tmp
 
 Load CI matrix runs baseline, compact and balanced independently. The constrained cases verify configured cgroup limits via Docker inspect, sample Docker stats approximately every three seconds through startup and load, require at least one complete sample and verify all six runtime services remain running without OOM/restart at final inspection. Docker stats memory excludes some cache; sampled peaks are not exact maxima. No continuous host-wide stability guarantee. JSON artifacts include resource-samples, resource-result, k6-summary and verified-result when successful. Compare financial correctness and latency first, then sampled memory and CPU. Investigate failures before recommending hosting. Outbox performance tuning is a separate experiment if needed.
 
-Status: profiles and matrix implemented; constrained execution evidence pending.
+## First constrained results and compact adjustment
+
+Load CI #3 (49823403093) passed baseline and balanced; compact failed at Kafka startup (exit 1 before k6). The original cleanup did not preserve broker logs, so the precise cause is not established. Balanced job 153511723735 measured 1190.983 MiB simultaneous sampled peak across six runtime containers, zero final OOM/restarts, 1000 completed, 2000 entries, 10 repeats and reconciliation true. HTTP acceptance 72.20/s, P95 386.54ms, P99 2143.49ms, observed completion 121.31s. Baseline job 153511723285 measured 361.92 HTTP acceptances/s, P95 69.47ms and observed completion 108.53s.
+
+The adjusted compact profile moves 64 MiB from each PostgreSQL container to Kafka (448 to 576 MiB), increases Kafka heap from 192 to 256 MiB and reduces internal offsets and transaction topic partition defaults to five for a fresh disposable broker. Business topics remain unchanged. Do not apply internal-topic defaults as an in-place repartitioning procedure. Runtime sum remains 1664 MiB; the smaller database budgets require validation. The runner now captures targeted Kafka logs and exit/OOM state before cleanup, without dumping container environment variables. These are hypotheses and diagnostic improvements, not proof of the original root cause.
+
+Status: balanced verified; adjusted compact acceptance pending.
