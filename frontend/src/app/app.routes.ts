@@ -18,7 +18,8 @@ export const routes: Routes = [
     children: [
       { path: 'dashboard', title: 'Dashboard | Payment Engine', canActivate: [operatorGuard],
         loadComponent: () => import('./features/dashboard/dashboard').then(m => m.Dashboard) },
-      moduleRoute('transactions', 'Transactions', 'Submit and inspect your payment requests.', false),
+      { path: 'transactions', title: 'Transactions | Payment Engine', canActivate: [authenticatedGuard],
+        loadComponent: () => import('./features/transactions/transactions').then(m => m.Transactions) },
       moduleRoute('accounts', 'Accounts & ledger', 'Authoritative balances and journal statements.'),
       moduleRoute('events', 'Event Monitor', 'Correlate asynchronous requests and outcomes.'),
       moduleRoute('lab', 'Engineering Lab', 'Bounded, reproducible distributed systems experiments.'),

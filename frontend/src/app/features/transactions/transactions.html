@@ -1,0 +1,66 @@
+<section class="page">
+  <header><p class="eyebrow">PAYMENT ENGINE / TRANSACTIONS</p><h1>Transactions</h1><p class="muted">Submit fictional payments and follow their asynchronous settlement. History is scoped to your authenticated user.</p></header>
+  <div class="split">
+    <section class="panel">
+      <h2>Create payment</h2><p class="muted">BRL only · Amounts are exact decimal strings.</p>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="actions"><button type="button" (click)="useDemo()" [disabled]="!!draft() || submitting()">Demo A → B</button><button type="button" (click)="useDemo(true)" [disabled]="!!draft() || submitting()">Demo B → A</button></div>
+        <label for="source">Source account UUID</label><input id="source" formControlName="sourceAccountId">
+        <label for="destination">Destination account UUID</label><input id="destination" formControlName="destinationAccountId">
+        <label for="amount">Amount (BRL)</label><input id="amount" formControlName="amount" inputmode="decimal" placeholder="25.00" maxlength="20">
+        @if (draft(); as saved) {
+          <div class="notice"><strong>Saved request · original key</strong><code>{{ saved.key }}</code><p>The payload is locked until acceptance is confirmed or you explicitly abandon the retry record.</p></div>
+        }
+        @if (storageError()) { <p class="error" role="alert">{{ storageError() }}</p> }
+        @if (submissionError()) { <p class="error" role="alert">{{ submissionError() }}</p> }
+        <button class="primary" type="submit" [disabled]="submitting() || !!storageError()">{{ submitting() ? 'Submitting…' : draft() ? 'Retry original request' : 'Submit payment' }}</button>
+      </form>
+      @if (draft() && !submitting() && !storageError()) {
+        <div class="notice"><p>Abandoning the record does not cancel a payment. Check history first; a new key may cause another financial effect.</p>
+          <label class="check"><input type="checkbox" #ack> I understand the risk of a new key.</label>
+          <button type="button" (click)="discard(ack.checked)">Abandon saved request</button></div>
+      }
+    </section>
+    <section class="panel">
+      <h2>Payment detail</h2>
+      @if (selected(); as payment) {
+        <div class="detail-heading"><strong class="large">{{ money(payment.amount) }}</strong><span class="status" [attr.data-status]="payment.status">{{ payment.status }}</span></div>
+        <dl>
+          <dt>Payment ID</dt><dd>{{ payment.id }}</dd>
+          <dt>Source</dt><dd>{{ payment.sourceAccountId }}</dd>
+          <dt>Destination</dt><dd>{{ payment.destinationAccountId }}</dd>
+          <dt>Created</dt><dd>{{ payment.createdAt | date:'medium' }}</dd>
+          <dt>Last updated</dt><dd>{{ payment.updatedAt | date:'medium' }}</dd>
+          @if (payment.journalId) { <dt>Journal ID</dt><dd>{{ payment.journalId }}</dd> }
+          @if (payment.reasonCode) { <dt>Rejection reason</dt><dd>{{ payment.reasonCode }}</dd> }
+        </dl>
+        @if (payment.status === 'PENDING') {
+          <p class="muted">Durably accepted; awaiting the financial outcome. This is not a completed settlement.</p>
+          <button type="button" (click)="watch()" [disabled]="watching()">{{ watching() ? 'Watching…' : 'Check status for 30s' }}</button>
+          @if (watching()) { <button type="button" (click)="stopWatching()">Stop</button> }
+        }
+        <p class="muted" aria-live="polite">{{ watchMessage() }}</p>
+      } @else { <p class="muted">Submit a payment or select one from history to inspect its status.</p> }
+    </section>
+  </div>
+  <section class="panel">
+    <div class="heading"><h2>Payment history</h2><button type="button" (click)="loadHistory(history()?.page ?? 0)" [disabled]="historyBusy()">Refresh</button></div>
+    <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
+      <label>Status<select formControlName="status"><option value="">All</option><option>PENDING</option><option>COMPLETED</option><option>REJECTED</option></select></label>
+      <label>Account UUID<input formControlName="accountId" placeholder="Either account"></label>
+      <label>From (UTC)<input type="date" formControlName="from"></label>
+      <label>To (exclusive UTC)<input type="date" formControlName="to"></label>
+      <button type="submit" [disabled]="historyBusy()">Apply filters</button>
+    </form>
+    @if (historyError()) { <p class="error" role="alert">{{ historyError() }}</p> }
+    @if (historyBusy()) { <p role="status" class="muted">Loading history…</p> }
+    @if (history(); as page) {
+      <div class="table-scroll"><table><thead><tr><th>Payment ID</th><th>Created</th><th>Amount</th><th>Status</th><th>Detail</th></tr></thead><tbody>
+        @for (payment of page.items; track payment.id) {
+          <tr><td class="id">{{ payment.id }}</td><td>{{ payment.createdAt | date:'medium' }}</td><td>{{ money(payment.amount) }}</td><td><span class="status" [attr.data-status]="payment.status">{{ payment.status }}</span></td><td><button type="button" (click)="select(payment)">Inspect</button></td></tr>
+        } @empty { <tr><td colspan="5" class="muted">No payments match the filters.</td></tr> }
+      </tbody></table></div>
+      <div class="heading pagination"><span class="muted">{{ page.totalElements }} records · Page {{ page.page + 1 }} of {{ page.totalPages || 1 }}</span><div class="actions"><button type="button" [disabled]="page.page === 0" (click)="loadHistory(page.page - 1)">Previous</button><button type="button" [disabled]="page.page + 1 >= page.totalPages || page.page >= 10000" (click)="loadHistory(page.page + 1)">Next</button></div></div>
+    }
+  </section>
+</section>
