@@ -142,6 +142,19 @@ Consumer failures classified as retryable receive two retries at one-second inte
 
 Disable automatic listeners with REQUEST_CONSUMER_ENABLED=false (processor) or OUTCOME_CONSUMER_ENABLED=false (payment service). Disable the processor outcome relay with OUTCOME_RELAY_ENABLED=false.
 
+## Operational reconciliation (local only)
+
+```sh
+curl -fsS http://127.0.0.1:8082/api/v1/operations/ledger/reconciliation
+curl -fsS http://127.0.0.1:8081/api/v1/operations/payments/summary
+```
+
+The ledger check compares every materialized account balance with signed journal entries and checks processed payments against their journal and outcome outbox. The summary reports pending/completed/rejected counts, pending intents older than 60 seconds, unpublished events, unpublished events with a recorded publication failure, and the oldest pending age in seconds. These are read-only snapshots of independent databases; a stale intent is an investigation signal, not evidence of a failed financial effect. Neither endpoint repairs data or replays events. Both are unauthenticated local-demo endpoints; never expose them publicly without authorization.
+
+The E2E CI scenario also stops the actual Kafka container, accepts a new payment while the broker is down, verifies its unpublished event and pending status, restarts Kafka on the same volume, and asserts that the original event settles once. See the checkpoint for the actual test result. The test deliberately interrupts infrastructure and must only run on a fresh disposable stack.
+
+See [reconciliation and recovery](docs/architecture/reconciliation-and-recovery.md).
+
 ## Continuous integration
 
 JaCoCo 0.8.13 is configured in both Maven services: clean verify generates HTML/XML coverage in target/site/jacoco/ and Backend CI uploads each report as a separate artifact. No coverage gate is enforced yet. Planned quality milestone: analyze each service with SonarScanner for Maven and configure SonarQube quality gates. Evaluate a local Community Build server with its own database and a Jenkins runner with access to it; hosted GitHub Actions require a reachable analysis server or a separately configured cloud alternative. Keep credentials out of the repository. See the development checkpoint for implementation status.
