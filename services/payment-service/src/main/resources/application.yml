@@ -20,6 +20,9 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
     consumer:
       group-id: payment-service-v1
       auto-offset-reset: earliest
@@ -45,3 +48,9 @@ management:
       show-details: never
       probes:
         enabled: true
+
+payment:
+  outbox:
+    scheduler:
+      enabled: ${OUTBOX_SCHEDULER_ENABLED:true}
+      delay-ms: ${OUTBOX_DELAY_MS:1000}
