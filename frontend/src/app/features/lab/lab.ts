@@ -9,11 +9,12 @@ import { CONCURRENCY, ExperimentResult, IdempotencyExperiment, REQUEST_COUNT } f
 import { BalanceContention, ContentionResult, CONTENTION_COUNT, CONTENTION_CONCURRENCY } from './balance-contention';
 import { AsyncProcessing, AsyncResult, ASYNC_COUNT, ASYNC_CONCURRENCY, ProgressSample, THROUGHPUT_COUNT, THROUGHPUT_CONCURRENCY } from './async-processing';
 import { measure } from './throughput-metrics';
+import { ResiliencePanel } from './resilience-panel';
 import { formatBrl } from '../../core/api/money';
 
 @Component({
   selector: 'pe-lab',
-  imports: [RouterLink],
+  imports: [RouterLink, ResiliencePanel],
   templateUrl: './lab.html',
   styleUrl: './lab.scss',
 })
