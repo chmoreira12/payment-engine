@@ -14,7 +14,7 @@ Proxy /payment-api/** to 127.0.0.1:8081 and /ledger-api/** to 127.0.0.1:8082, re
 
 ## Navigation
 
-Operator: Dashboard, Transactions, Accounts & ledger, Event Monitor, Engineering Lab, Infrastructure. Payment-only user: Transactions. Guards and hidden links improve UX but do not enforce backend access. Dashboard, Transactions, Accounts & ledger, Event Monitor and Infrastructure are connected to typed API clients; Engineering Lab is marked integration-pending. No mock financial figures or fake health signals. Both services remain independently owned; typed clients compose read models in the frontend without direct database access. Global operator counts must be labeled as global; scoped payment lists are not system-wide.
+Operator: Dashboard, Transactions, Accounts & ledger, Event Monitor, Engineering Lab, Infrastructure. Payment-only user: Transactions. Guards and hidden links improve UX but do not enforce backend access. Dashboard, Transactions, Accounts & ledger, Event Monitor and Infrastructure are connected to typed API clients; Engineering Lab includes the first controlled idempotency experiment. No mock financial figures or fake health signals. Both services remain independently owned; typed clients compose read models in the frontend without direct database access. Global operator counts must be labeled as global; scoped payment lists are not system-wide.
 
 ## Dashboard
 
@@ -41,6 +41,10 @@ Investigate an exact payment UUID from a row or manual input. The view independe
 Operator-only lazy route. Read aggregate health, liveness and readiness for both services through the existing minimal anonymous Actuator routes, with five-second timeout per request. Preserve HTTP response status and monotonic browser/proxy elapsed milliseconds. Recognize structured Actuator DOWN/OUT_OF_SERVICE responses with HTTP 503; do not infer a stopped JVM or a failed dependency from a generic gateway response, unexpected body or absent response. Default readiness/liveness do not prove all dependency health. Aggregate health reflects only configured indicators. No health details exposure change.
 
 Read protected payment summary and local ledger reconciliation separately with ten-second timeout, showing durable backlog/age and mismatch counts. Outbox backlog is not Kafka lag, reconciliation is not service availability or cross-service audit. One concurrent batch of eight reads per manual refresh; previous snapshots cleared, independent failures captured, cancellation on destruction. The completion timestamp is client time, not a unified snapshot or uptime measurement. Configured topology is labeled static reference from Compose and service configuration, not live inventory. Direct broker/database health, lag, partitions/assignments, JVM resources, DLT counts and Kubernetes metrics are not measured. No restart/replay or infrastructure mutation controls, no new dependency.
+
+## Engineering Lab
+
+Operator-only route. Read the explicit disabled-by-default availability flag and require acknowledgement of a fresh, isolated disposable stack. The first experiment uses the real payment endpoint with a fixed BRL 1.00 amount, 12 identical requests, maximum four concurrent, one UUID key. Preflight reads system-wide counts, seed balances and reconciliation. Reserve a caller-specific run key in sessionStorage before dispatch, block another run in the tab. This is a UI safeguard, not server-side isolation or rate limiting. Verify one confirmed identity, terminal projection, authoritative ledger, both journal sides, exact balance deltas and reconciliation; incomplete evidence is not success. Timings measured by the client. No reset or infrastructure mutation. See engineering-lab.md.
 
 ## Validation and next work
 

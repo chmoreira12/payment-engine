@@ -3,7 +3,7 @@
 Last updated: 2026-12-15 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: 4b012621145f94dbb1eab61d37f26743e9a2d1af
+Latest implementation/test commit: 6ae6762ada12585ffd0dba8224144c2ba23d56d7
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -68,6 +68,11 @@ Small but technically substantial financial payment engine for the owner's Java 
 - 88707c69be1860957e9c1480486f9afd0b9a201e — HealthApi typed observations for both Actuator health/liveness/readiness paths, monotonic client elapsed time, explicit HTTP/transport failure classification and three HTTP-mocked tests.
 - 4b012621145f94dbb1eab61d37f26743e9a2d1af — operator-only Infrastructure lazy route, six independent health observations plus payment summary and ledger reconciliation, bounded manual refresh, configured topology and two component tests.
 
+- 4fbd34e4d7f3c9461cdb2476e93edf043ca07f14 — disabled-by-default operator lab availability GET, controlled by ENGINEERING_LAB_ENABLED.
+- 27a750236b0d1ea3e87129aa4dae6016651f41be — bounded RxJS idempotency experiment, preflight, one key/12 requests/max four in flight, exact ledger and journal verification, four orchestration tests.
+- 7a789547b61e94935060101e7be9b27d8608a5d8 — operator-only Engineering Lab page, explicit consent, per-subject per-tab run reservation, measured attempt timings and verdict.
+- 6ae6762ada12585ffd0dba8224144c2ba23d56d7 — real HTTP concurrent acceptance appended to disposable E2E suite: 12 requests/four workers, one identity, one outbox, one journal pair, exact balance delta and reconciliation.
+
 ## Decisions and operational limits
 
 - Separate service-owned databases and ports 8081/8082. No shared tables. HTTP JWT authentication/authorization verified. Both services and broker ports loopback-bound in local demo.
@@ -89,6 +94,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Accounts & ledger uses read-only Transaction Processor endpoints. Accounts list excludes clearing; opening entries show their clearing counterparty and null payment ID. Exact BRL strings are formatted without floating point; no balance computed from filtered/partial history. Account and journal reads are independent snapshots. Selection resets statement filters/page and cancels previous detail/statement requests; refresh preserves applied filters/page and clears stale results. Missing/error responses are distinct from zero or empty data. No new dependency or backend change.
 - Event Monitor: separate request (caller scope) and outcome (operator system-wide) lists, ten rows per page, payment ID/publication state/half-open UTC filters, manual refresh, cancellation of superseded reads. Exact payment investigation ignores list filters and fetches both outboxes, scoped Payment API projection and authoritative ledger result concurrently. Displays event IDs, topics, Kafka keys, timestamps, failure counts and next retry. Distinguishes available, 404 and unavailable observations; independent snapshots cannot prove atomic cross-service state. Published does not prove consumer commit; pending projection can coexist with completed ledger. No raw payload, broker browsing, DLT access, replay, mutation, fabricated metrics or new dependency.
 - Infrastructure: six existing anonymous minimal Actuator probes via same-origin service prefixes (5s each), protected summary and reconciliation (10s each). One manual batch in flight, previous snapshots cleared on refresh, errors isolated, elapsed time is browser/proxy round trip, not server processing duration. HTTP 503 with structured DOWN/OUT_OF_SERVICE is a reported health state; generic HTTP errors are unverified, transport errors have no response. Default readiness/liveness do not prove dependency health. Local topology is static documented Compose configuration, not discovered runtime inventory. Outbox backlog is not Kafka lag; local reconciliation is not a cross-service audit. No direct broker/database/JVM/Kubernetes metrics, fault controls or new dependency/backend change.
+- Engineering Lab first experiment requires explicit backend opt-in (default false), operator, fresh idle isolated stack, zero payments/backlog, seed balances 1000/0 and consistent ledger. One fixed BRL 1.00 intent, 12 HTTP attempts, concurrency four, same key, no auto retry. Reserve key before dispatch in subject-scoped sessionStorage; no new run in same tab. Preflight is not an atomic isolation guarantee; ordinary payment API remains available and no server-wide workload cap exists. No other clients allowed. Closing tab/storage loss loses run record, not durable payments. Observe terminal projection within 30s after submission, then verify exact ledger result, debit and credit entries, balances, global count and reconciliation. Partial acceptance or unavailable observation is inconclusive, not business rejection. Timings are HTTP client/proxy observations, not load benchmarks. No automatic reset, public fault controls or new dependency.
 - Test scopes isolate automatic listener/scheduler behavior; full-flow CI starts them enabled. No load metrics invented. JaCoCo reports exist; coverage percentages not measured. SonarQube Community Build with separate DB and two project keys planned, not installed; local Jenkins integration preferred. No public deployment decision.
 
 ## Actual validation
@@ -123,8 +129,13 @@ Small but technically substantial financial payment engine for the owner's Java 
 - Event Monitor: Frontend CI #14 (49699596867): completed success; production build and 21 Vitest tests passed (9 files, job 153093381346).
 - HealthApi: Frontend CI #15 (49699950467) completed success; production build and 24 Vitest tests passed (10 files, job 153094543471).
 - Infrastructure page: Frontend CI #16 (49700067036): completed, success. Tests  26 passed (26).
+- Lab availability: End-to-End CI #19 (49700392399): in_progress, pending; Backend CI #28 (49700392287): completed, success.
+- Idempotency runner: Frontend CI #17 (49700498010): completed, success.
+- Lab UI: Frontend CI #18 (49700596665): completed, success.
+- Frontend test evidence: 49700498010: Tests  30 passed (30); 49700596665: Tests  30 passed (30).
+- Concurrent HTTP E2E acceptance: End-to-End CI #20 (49700659088): in_progress, pending.
 - Attempt to add a live Angular proxy acceptance workflow was blocked by the editing tool; no workflow or test script was committed. Live proxy/browser validation remains pending.
-- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Infrastructure component validation as recorded above; no coverage percentage or load metrics measured.
+- Maven/Docker not run directly in chat; inspect latest CI before asserting new features verified. Engineering Lab validation as recorded above; no coverage percentage or load metrics measured.
 
 ## Running
 
@@ -132,7 +143,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 
 ## Next concrete action
 
-1. Infrastructure build and unit tests passed. Implement bounded Engineering Lab: isolated, explicitly enabled demo scenarios using real APIs, safe concurrency limits and measured results; no arbitrary infrastructure controls. Plan reproducible external fault experiments on disposable stacks.
+1. Check latest Frontend CI #18, Backend CI #28 and E2E runs for 6ae6762ada12585ffd0dba8224144c2ba23d56d7; fix actual failures. Verify the real concurrent HTTP test logs. Extend Engineering Lab with distinct payment contention and bounded measured throughput on disposable environments; do not invent results.
 2. Live proxy/browser acceptance remains pending; previous tool blocked workflow creation. Verify via permitted local/CI workflow before claiming browser integration. General authorized DLT replay, automated cross-service reconciliation and alerting remain later work; no public fault controls.
 3. Continue Kubernetes, Jenkins, SonarQube/quality gates, Prometheus/Grafana/tracing, measured load tests and deployment documentation. Maintain granular commits and this checkpoint.
 
@@ -159,7 +170,7 @@ README has exact commands. Copy .env.example to .env and set distinct local pass
 - [x] Accounts & ledger (build and unit tests passed)
 - [x] Event Monitor (build and unit tests passed)
 - [x] Infrastructure (implemented; component CI evidence above)
-- [ ] Engineering Lab
+- [ ] Engineering Lab (first idempotency experiment implemented; CI evidence above; distinct contention/load scenarios pending)
 - [x] JaCoCo reports and CI artifacts
 - [ ] SonarQube and quality gates
 - [ ] Kubernetes, Jenkins and observability
