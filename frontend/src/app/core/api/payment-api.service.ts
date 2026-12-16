@@ -1,0 +1,37 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { Payment, PaymentPage, PaymentStatus, PaymentSummary } from './models';
+
+export interface PaymentFilters {
+  page?: number;
+  size?: number;
+  status?: PaymentStatus;
+  accountId?: string;
+  from?: string;
+  to?: string;
+}
+
+const BASE = '/payment-api/api/v1';
+
+@Injectable({ providedIn: 'root' })
+export class PaymentApi {
+  private readonly http = inject(HttpClient);
+
+  summary(): Observable<PaymentSummary> {
+    return this.http.get<PaymentSummary>(BASE + '/operations/payments/summary', { timeout: 10000 });
+  }
+
+  list(filters: PaymentFilters = {}): Observable<PaymentPage> {
+    let params = new HttpParams().set('page', filters.page ?? 0).set('size', filters.size ?? 20);
+    for (const key of ['status', 'accountId', 'from', 'to'] as const) {
+      const value = filters[key];
+      if (value !== undefined) params = params.set(key, value);
+    }
+    return this.http.get<PaymentPage>(BASE + '/payments', { params, timeout: 10000 });
+  }
+
+  find(id: string): Observable<Payment> {
+    return this.http.get<Payment>(BASE + '/payments/' + encodeURIComponent(id), { timeout: 10000 });
+  }
+}
