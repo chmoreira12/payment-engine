@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import time
 import uuid
+from resource_monitor import ResourceMonitor
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +42,10 @@ def main():
     run_id = uuid.uuid4().hex
     project = "payment-load-" + run_id[:12]
     compose = ["docker", "compose", "-p", project, "-f", "compose.yaml", "-f", "compose.apps.yaml"]
+    profile = os.environ.get('LOAD_RESOURCE_PROFILE', 'baseline')
+    assert profile in ('baseline', 'compact', 'balanced'), 'Unknown resource profile'
+    if profile != 'baseline':
+        compose += ['-f', f'compose.resources-{profile}.yaml']
     report = Path(os.environ.get("LOAD_REPORT_DIR", str(ROOT / "load-results"))).resolve()
     report.mkdir(parents=True, exist_ok=True)
     # A unique project name guarantees cleanup targets only this run's resources.
@@ -53,7 +58,10 @@ def main():
     def rows(service, sql):
         return db(service, sql).splitlines()
 
+    monitor = ResourceMonitor(project, profile, report) if profile != 'baseline' else None
     try:
+        if monitor:
+            monitor.start()
         command(compose + ["up", "-d", "--build", "--wait", "--wait-timeout", "240", "console"], timeout=900)
         token = api("/payment-api/api/v1/auth/token", body={
             "username": "local-demo", "password": os.environ["DEMO_OPERATOR_PASSWORD"],
@@ -123,7 +131,10 @@ def main():
         assert db("ledger-db", f"SELECT balance FROM accounts WHERE id='{A}'") == "0.00"
         assert db("ledger-db", f"SELECT balance FROM accounts WHERE id='{B}'") == "1000.00"
         assert api("/ledger-api/api/v1/operations/ledger/reconciliation", token)["consistent"]
+        if monitor:
+            monitor.finish()
         evidence = {
+            "resource_profile": profile,
             "payments": COUNT, "journal_entries": 2000, "repeat_requests": 10,
             "source_balance": "0.00", "destination_balance": "1000.00",
             "reconciliation": True, "vus": 16,
@@ -138,7 +149,13 @@ def main():
         print("PASS: k6 1000 accepted and settled, exact identities, 2000 entries, 10 repeats, drained outboxes, reconciled balances", flush=True)
         print(json.dumps(evidence), flush=True)
     finally:
-        command(compose + ["down", "-v"], timeout=180)
+        try:
+            if monitor:
+                monitor.stop()
+            if monitor:
+                command(compose + ["ps", "-a"])
+        finally:
+            command(compose + ["down", "-v"], timeout=180)
 
 
 if __name__ == "__main__":
