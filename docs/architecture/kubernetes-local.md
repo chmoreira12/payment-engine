@@ -1,6 +1,6 @@
 # Local Kubernetes deployment
 
-Status: implemented; check current-state.md for actual execution evidence.
+Status: baseline verified in Kubernetes CI #1; additional recovery acceptance implemented. Check current-state.md for actual execution evidence.
 
 ## Decision and scope
 
@@ -39,6 +39,17 @@ kubectl --context kind-payment-engine -n payment-engine port-forward --address 1
 
 Stop port-forward with Ctrl+C. Do not delete PVCs to rerun experiments. The kind cluster's local disk is not a backup; deleting the dedicated cluster destroys its data. Only for a confirmed disposable cluster, after inspection, use kind delete cluster --name payment-engine. The deployment script does not automatically perform cleanup or reset an existing namespace.
 
+## Scale-out and recovery acceptance
+
+The baseline manifests keep one replica per application. The additional CI-only tests/containers/kubernetes_recovery.py starts after the existing one-payment smoke and requires the CI-owned disposable environment, fixed context and initial history/balances. It performs bounded changes to that test cluster only. Do not run it against persistent or shared data.
+
+1. Verify the existing processor consumer group, scale to two and three Ready pods, and query Kafka's consumer-group CLI. Match each member host to a Ready pod IP and require unique coverage of request partitions 0, 1 and 2. Three partitions limit useful concurrency for this single-listener group; same-source requests still use a single partition.
+2. Submit twelve distinct BRL 2.00 payments with four HTTP workers, verify all terminal journals. Replace one assigned processor pod through normal Kubernetes deletion, confirm its old UID/member are absent and the three partitions are reassigned across Ready pods. Submit eight more distinct payments and repeat the twelve original keys. Verify exact original/new IDs, twenty new journal pairs, both published outbox sets, balances 955.00/45.00 and reconciliation (including the prior smoke payment).
+3. Scale processor back to one and observe the drained request group. Replace the two PostgreSQL and Kafka pods sequentially with the workload idle. Confirm changed pod UIDs and identical bound PVC UIDs/volume names, durable journal/outbox IDs, request group committed offsets/log ends and account balances.
+4. Submit one final BRL 2.00 payment after recovery; require 22 total completed payments and 44 ledger entries, balances 953.00/47.00 and consistent reconciliation.
+
+These are test assertions, not recorded results until CI completes. Test uses normal pod termination, not forced commit-window crash (covered separately by the E2E suite). No artificial traffic benchmark, HPA, production HA, availability guarantee or public restart control. Single-node/single-broker storage and graceful replacement cannot establish resilience to node or disk loss. No data reset, direct SQL mutation or automatic DLT replay.
+
 ## Validation
 
-Kubernetes CI verifies the pinned kind binary checksum, builds existing images, creates an isolated cluster, imports images, applies the namespace/Secrets/StatefulSets, waits for rollouts and topic Job, deploys applications, verifies non-root application UIDs and three bound PVCs, then runs tests/containers/smoke.py via the loopback console Service. The smoke verifies static assets, deep links, health endpoints, authentication, idempotent payment and Location, authoritative ledger, exact balances and reconciliation. CI destroys only its own disposable cluster. HTTP smoke is not a browser test. Scale-out, pod replacement and persistence under restart require additional explicit acceptance tests. See actual CI evidence in the checkpoint before marking the milestone verified.
+Kubernetes CI verifies the pinned kind binary checksum, builds existing images, creates an isolated cluster, imports images, applies the namespace/Secrets/StatefulSets, waits for rollouts and topic Job, deploys applications, verifies non-root application UIDs and three bound PVCs, then runs tests/containers/smoke.py via the loopback console Service. The smoke verifies static assets, deep links, health endpoints, authentication, idempotent payment and Location, authoritative ledger, exact balances and reconciliation. CI destroys only its own disposable cluster. HTTP smoke is not a browser test. Scale-out, pod replacement and persistence under restart are checked by the additional recovery script after smoke; verify actual CI results. See actual CI evidence in the checkpoint before marking the milestone verified.

@@ -2,7 +2,7 @@
 
 A portfolio project for reliable, event-driven processing of simulated financial payments.
 
-**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment implemented, with validation status in the checkpoint. Production-like deployment remains pending.
+**Status:** two-way asynchronous payment flow implemented; see the development checkpoint for end-to-end validation evidence. JWT API security implemented; see the checkpoint for CI evidence. Angular console and Engineering Lab implemented; full-stack Docker Compose validated; local Kubernetes deployment validated; scale-out and pod recovery acceptance implemented, with validation status in the checkpoint. Production-like deployment remains pending.
 
 ## Purpose
 
@@ -55,7 +55,7 @@ bash infrastructure/kubernetes/local/deploy.sh
 kubectl --context kind-payment-engine -n payment-engine port-forward --address 127.0.0.1 service/console 8080:8080
 ```
 
-Open http://127.0.0.1:8080. Do not run the Compose console on the same port. The deployment script targets only the named kind context and refuses to reuse an existing namespace. It creates service-specific Secrets from the exported environment without storing their contents in the repository. Kafka and the two databases use separate persistent volume claims and StatefulSets; the three application Deployments use local images and ClusterIP Services. Engineering Lab defaults to disabled. This is a local single-node demonstration, not a production cluster. See [Kubernetes deployment](docs/architecture/kubernetes-local.md) for inspection, persistence and cleanup instructions. Kubernetes CI builds images, creates a disposable cluster, deploys the manifests and runs the same-origin HTTP smoke test; see the checkpoint for actual evidence.
+Open http://127.0.0.1:8080. Do not run the Compose console on the same port. The deployment script targets only the named kind context and refuses to reuse an existing namespace. It creates service-specific Secrets from the exported environment without storing their contents in the repository. Kafka and the two databases use separate persistent volume claims and StatefulSets; the three application Deployments use local images and ClusterIP Services. Engineering Lab defaults to disabled. This is a local single-node demonstration, not a production cluster. See [Kubernetes deployment](docs/architecture/kubernetes-local.md) for inspection, persistence and cleanup instructions. Kubernetes CI builds images, creates a disposable cluster, deploys the manifests and runs the same-origin HTTP smoke test. Its recovery suite scales the processor from one to two to three replicas, verifies actual Kafka partition assignments and pod replacement, settles fictional payments, scales back to one, replaces the stateful pods and compares the original PVCs, journal/outbox IDs and consumer offsets before a final payment. This suite runs only in the CI-owned disposable cluster; no browser or production fault controls. See the checkpoint for actual evidence.
 
 ### Full-stack Docker Compose (optional)
 
