@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "processor.messaging.enabled=false")
+        properties = {"processor.messaging.enabled=false", "processor.outbox.scheduler.enabled=false"})
 class TransactionProcessorApplicationTest {
 
     @Container

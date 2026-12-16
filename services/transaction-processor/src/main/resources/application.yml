@@ -52,3 +52,8 @@ management:
 processor:
   messaging:
     enabled: ${REQUEST_CONSUMER_ENABLED:true}
+
+  outbox:
+    scheduler:
+      enabled: ${OUTCOME_RELAY_ENABLED:true}
+      delay-ms: ${OUTBOX_DELAY_MS:1000}
