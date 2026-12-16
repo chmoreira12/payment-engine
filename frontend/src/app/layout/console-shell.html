@@ -1,0 +1,30 @@
+<div class="console">
+  <aside class="sidebar" [class.open]="menuOpen()">
+    <a class="brand" routerLink="/" (click)="menuOpen.set(false)"><span class="mark">PE</span><span>Payment Engine<small>OPERATIONS CONSOLE</small></span></a>
+    <p class="section-label">WORKSPACE</p>
+    <nav aria-label="Main navigation">
+      @for (link of links; track link.path) {
+        @if (!link.operatorOnly || auth.operator()) {
+          <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
+            <span class="nav-icon" aria-hidden="true">{{ link.icon }}</span>{{ link.label }}
+          </a>
+        }
+      }
+    </nav>
+    <div class="sidebar-footer"><span class="dot"></span><div>Local demonstration<small>Fictional accounts and funds</small></div></div>
+  </aside>
+  <div class="workspace">
+    <header>
+      <div class="header-left">
+        <button class="menu" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Toggle navigation">☰</button>
+        <span class="environment">DEMO ENVIRONMENT</span>
+      </div>
+      <div class="session">
+        <div class="identity"><strong>{{ auth.session()?.subject }}</strong><small>{{ auth.operator() ? 'Operator' : 'Payment user' }}</small></div>
+        <button class="logout" (click)="logout()" type="button">Sign out</button>
+      </div>
+    </header>
+    <main class="content"><router-outlet /></main>
+    <footer>Payment Engine · Distributed transaction processing · Portfolio project</footer>
+  </div>
+</div>

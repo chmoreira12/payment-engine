@@ -1,10 +1,29 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 import { anonymousGuard, authenticatedGuard, operatorGuard } from './core/auth/auth.guard';
 
+function moduleRoute(path: string, title: string, description: string, operatorOnly = true): Route {
+  return {
+    path, title: title + ' | Payment Engine', data: { title, description },
+    canActivate: operatorOnly ? [operatorGuard] : [authenticatedGuard],
+    loadComponent: () => import('./features/home/home').then(m => m.Home),
+  };
+}
+
 export const routes: Routes = [
-  { path: 'login', canActivate: [anonymousGuard], loadComponent: () => import('./features/login/login').then(m => m.Login) },
-  { path: 'dashboard', canActivate: [operatorGuard], data: { title: 'Dashboard' }, loadComponent: () => import('./features/home/home').then(m => m.Home) },
-  { path: 'transactions', canActivate: [authenticatedGuard], data: { title: 'Transactions' }, loadComponent: () => import('./features/home/home').then(m => m.Home) },
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+  { path: 'login', title: 'Sign in | Payment Engine', canActivate: [anonymousGuard],
+    loadComponent: () => import('./features/login/login').then(m => m.Login) },
+  {
+    path: '', canActivate: [authenticatedGuard],
+    loadComponent: () => import('./layout/console-shell').then(m => m.ConsoleShell),
+    children: [
+      moduleRoute('dashboard', 'Dashboard', 'Financial settlement and operational overview.'),
+      moduleRoute('transactions', 'Transactions', 'Submit and inspect your payment requests.', false),
+      moduleRoute('accounts', 'Accounts & ledger', 'Authoritative balances and journal statements.'),
+      moduleRoute('events', 'Event Monitor', 'Correlate asynchronous requests and outcomes.'),
+      moduleRoute('lab', 'Engineering Lab', 'Bounded, reproducible distributed systems experiments.'),
+      moduleRoute('infrastructure', 'Infrastructure', 'Service health and runtime diagnostics.'),
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+    ],
+  },
   { path: '**', redirectTo: '' },
 ];
