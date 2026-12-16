@@ -46,6 +46,10 @@ def main():
     assert profile in ('baseline', 'compact', 'balanced'), 'Unknown resource profile'
     if profile != 'baseline':
         compose += ['-f', f'compose.resources-{profile}.yaml']
+    scheduler = os.environ.get('LOAD_OUTBOX_MODE', 'default')
+    assert scheduler in ('default', 'tuned'), 'Unknown outbox mode'
+    if scheduler == 'tuned':
+        compose += ['-f', 'compose.outbox-tuned.yaml']
     report = Path(os.environ.get("LOAD_REPORT_DIR", str(ROOT / "load-results"))).resolve()
     report.mkdir(parents=True, exist_ok=True)
     # A unique project name guarantees cleanup targets only this run's resources.
@@ -135,6 +139,7 @@ def main():
             monitor.finish()
         evidence = {
             "resource_profile": profile,
+            "outbox_mode": scheduler,
             "payments": COUNT, "journal_entries": 2000, "repeat_requests": 10,
             "source_balance": "0.00", "destination_balance": "1000.00",
             "reconciliation": True, "vus": 16,
