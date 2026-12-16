@@ -1,0 +1,22 @@
+.login-page { min-height: 100dvh; display: grid; grid-template-columns: 1.1fr 1fr; }
+.intro { padding: clamp(2rem, 6vw, 6rem); display: flex; flex-direction: column; justify-content: center; background: radial-gradient(ellipse at 0 15%, #1c3a4d, transparent 65%), #0b1220; border-right: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: .7rem; font-weight: 700; margin-bottom: 4rem; }
+.mark { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: #09211f; font-size: .85rem; font-weight: 900; }
+.eyebrow { color: var(--accent); font-size: .72rem; letter-spacing: .13em; font-weight: 700; }
+h1 { margin: 1rem 0; font-size: clamp(2.1rem, 4vw, 4rem); letter-spacing: -.055em; line-height: 1.1; }
+h1 span { color: var(--accent); }
+.description, .muted, .disclaimer, .security-note { color: var(--muted); line-height: 1.65; }
+.description { max-width: 38rem; font-size: 1.05rem; }
+.diagram { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 2rem 0; }
+.diagram span { padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: .85rem; }
+.diagram b { color: var(--accent); }
+.disclaimer, .security-note { font-size: .78rem; }
+.sign-in { display: grid; place-items: center; padding: 2rem; }
+.panel { width: min(100%, 420px); }
+h2 { font-size: 2rem; margin: .7rem 0; letter-spacing: -.04em; }
+form { display: grid; gap: .7rem; margin: 2rem 0; }
+label { font-size: .85rem; font-weight: 600; }
+input { width: 100%; padding: .9rem 1rem; border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 8px; margin-bottom: .65rem; }
+.primary { display: flex; justify-content: space-between; padding: .9rem 1rem; border: none; border-radius: 8px; color: #09211f; background: var(--accent); font-weight: 750; }
+.error { color: #ffb0b0; font-size: .85rem; }
+@media (max-width: 760px) { .login-page { grid-template-columns: 1fr; } .intro { padding: 2rem 1.5rem; border-right: 0; border-bottom: 1px solid var(--border); } .brand { margin-bottom: 1.5rem; } .diagram { margin: 1rem 0; } .sign-in { padding: 2rem 1.5rem 3rem; } }
