@@ -3,7 +3,7 @@
 Last updated: 2026-12-16 (America/Sao_Paulo)
 Repository: chmoreira12/payment-engine
 Branch at checkpoint: main
-Latest implementation/test commit: b15f739a6a6a10a8e0813c818172375a737e9555
+Latest implementation/test commit: aa081c16af59c2eeae12ebf076809022e4db43e5
 Read [AGENTS.md](../../AGENTS.md) first. Verify actual HEAD, commits, CI and any open work.
 
 ## Objective
@@ -13,7 +13,7 @@ Small but technically substantial financial payment engine for the owner's Java 
 ## Completed
 
 - Observability Infrastructure CI #10 (49814981076, job 153481734298) completed success. Fetched logs confirmed dedicated credentials, actual Prometheus scrapes, payment/ledger/outbox and JVM/HTTP/JDBC metrics, authenticated Grafana API, 16-panel dashboard and datasource query. E2E #28 and Kubernetes #9 also completed success.
-- c8d4754 — optional OpenTelemetry SDK, W3C traceparent columns in both outboxes, explicit ingress/producer/consumer spans and Kafka headers. 866b82f — local Collector/Tempo/Grafana overlay. ca356e4 — CI actual five-span parent chain and Grafana datasource acceptance. b15f739 — initialize Tempo data volume for UID 10001. Tracing implemented; builds and acceptance not yet verified. See [tracing](../architecture/tracing.md).
+- c8d4754 — optional OpenTelemetry SDK, W3C traceparent columns in both outboxes, explicit ingress/producer/consumer spans and Kafka headers. 866b82f — local Collector/Tempo/Grafana overlay. ca356e4 — CI actual five-span parent chain and Grafana datasource acceptance. b15f739 — initialize Tempo data volume for UID 10001. Tracing implemented; backend build and baseline E2E/Kubernetes passed; full tracing acceptance remains pending after provisioning fix. See [tracing](../architecture/tracing.md).
 
 - Architecture, financial invariants and versioned event contracts.
 - Java 21 / Spring Boot 4.0.10 / independent Maven services; PostgreSQL 17.6, Kafka 4.0.0 KRaft, Docker Compose, Testcontainers and CI. JaCoCo 0.8.13 reports uploaded.
@@ -216,6 +216,8 @@ Small but technically substantial financial payment engine for the owner's Java 
 README has exact commands. Local Kubernetes: build the Compose application images, create kind cluster payment-engine with infrastructure/kubernetes/local/kind.yaml, load all three :local images, export trusted local credentials, bash infrastructure/kubernetes/local/deploy.sh, port-forward service/console 8080:8080 in kind-payment-engine. See kubernetes-local.md; no destructive cleanup on existing data. Full container mode: docker compose -f compose.yaml -f compose.apps.yaml up -d --build --wait --wait-timeout 240 console; open http://127.0.0.1:8080. Stop with the same -f arguments and down (no -v). Copy .env.example to .env and set distinct local passwords, docker compose up -d --wait payments-db ledger-db kafka, docker compose run --rm --no-deps kafka-init (including existing installations). Generate RSA keys and two distinct demo passwords per README, export .env and run both Maven spring-boot:run commands in separate terminals; unset signing key and demo passwords in processor terminal. Login at POST /api/v1/auth/token and send Authorization: Bearer for protected APIs. New POST returns 202; poll GET Location for eventual terminal status. Seed A BRL 1000, B zero, persistent volumes retain changes. Do not reset them unintentionally. End-to-end suite is for disposable stacks only; run_suite.py owns JVMs, stops/restarts Kafka, processor, payments-db and ledger-db, and uses a test-only launcher for the commit window. Local GET /api/v1/operations/ledger/reconciliation on 8082 and /api/v1/operations/payments/summary on 8081 provide read-only diagnostics. GET /api/v1/operations/ledger/payments/{paymentId} on 8082 provides authoritative per-payment state. New GET /api/v1/payments history (8081), GET /api/v1/accounts, /{id}, /{id}/statement (8082) as documented in README. Both services now expose GET /api/v1/operations/outbox and /{eventId}. Start Angular with cd frontend; npm ci; npm start; visit http://127.0.0.1:4200 after starting both authenticated services.
 
 ## Next concrete action
+
+Tracing follow-up: Backend CI #34, E2E #30 and Kubernetes #12 passed. Infrastructure #11 and #12 failed before tracing acceptance: Tempo volume permission error in #11 (fixed by b15f739, Tempo started in #12), and Grafana nested bind mount under read-only provisioning directory in both. aa081c1 replaces the provisioning directory as a single read-only mount, retaining both datasources and the dashboard provider. Check the new Infrastructure run and actual five-span acceptance logs before proceeding to k6. No local execution performed.
 
 First inspect latest Backend/E2E/Kubernetes and Infrastructure CI runs for the tracing commits. Verify actual connected spans and Grafana Tempo query in logs; fix any failure before advancing to k6 1000-payment load. No local Maven/Docker execution in this chat. Jenkins remains deferred; no hosting commitment.
 
