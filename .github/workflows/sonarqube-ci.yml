@@ -1,0 +1,66 @@
+name: SonarQube CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/sonarqube/**'
+      - '.github/workflows/sonarqube-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/payment-service/pom.xml
+            services/transaction-processor/pom.xml
+      - name: Verify both backends and generate coverage
+        run: |
+          for service in payment-service transaction-processor; do
+            mvn -B -ntp -f "services/$service/pom.xml" clean verify
+            test -s "services/$service/target/site/jacoco/jacoco.xml"
+          done
+      - name: Prepare disposable server
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "SONAR_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Validate local Compose and scanner script
+        run: |
+          docker compose -f infrastructure/sonarqube/compose.yaml config --quiet
+          bash -n infrastructure/sonarqube/scan-service.sh
+      - name: Start isolated SonarQube
+        id: server
+        run: docker compose -f infrastructure/sonarqube/compose.yaml up -d
+      - name: Analyze and require both real quality gates
+        run: python3 infrastructure/sonarqube/ci-analysis.py
+      - name: Archive actual analysis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonarqube-analysis-results
+          path: sonar-ci-results/*.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Collect diagnostics
+        if: failure() && steps.server.outcome != 'skipped'
+        run: |
+          docker compose -f infrastructure/sonarqube/compose.yaml ps -a
+          docker compose -f infrastructure/sonarqube/compose.yaml logs --no-color --tail 80
+      - name: Remove disposable SonarQube
+        if: always() && steps.server.outcome != 'skipped'
+        run: docker compose -f infrastructure/sonarqube/compose.yaml down -v

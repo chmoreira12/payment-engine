@@ -25,3 +25,6 @@ test-results/
 # OS
 .DS_Store
 Thumbs.db
+# Local SonarQube reports
+sonar-ci-results/
+.scannerwork/
