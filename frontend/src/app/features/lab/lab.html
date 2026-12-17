@@ -1,59 +1,59 @@
 <section class="page">
-  <header><p class="eyebrow">ENGINEERING / CONTROLLED EXPERIMENTS</p><h1>Engineering Lab</h1><p class="muted">Exercise real payment APIs and inspect durable financial evidence, not simulated outcomes.</p></header>
-  <div class="notice"><strong>Disposable, isolated local stack only.</strong><p class="muted">This experiment changes fictional balances. Start with fresh demo databases, no other clients or ongoing payments, and explicitly enable ENGINEERING_LAB_ENABLED on Payment Service. Do not run against shared or persistent data. No reset or infrastructure mutation is available here.</p></div>
+  <header><p class="eyebrow">ENGENHARIA / EXPERIMENTOS CONTROLADOS</p><h1>Laboratório de engenharia</h1><p class="muted">Exercite APIs reais de pagamentos e examine evidências financeiras persistentes, não resultados simulados.</p></header>
+  <div class="notice"><strong>Somente ambiente local isolado e descartável.</strong><p class="muted">Este experimento altera saldos fictícios. Comece com bancos de demonstração novos, sem outros clientes ou pagamentos em andamento, e habilite explicitamente ENGINEERING_LAB_ENABLED no serviço de pagamentos. Não execute com dados compartilhados ou persistentes. Não há redefinição de dados ou alteração de infraestrutura nesta tela.</p></div>
   <section class="panel">
-    <div class="heading"><h2>01 / Concurrent idempotency</h2><span class="state">{{ checking() ? 'CHECKING' : enabled() ? 'OPTED IN' : 'DISABLED' }}</span></div>
-    <p class="muted">Send identical payment requests with one idempotency key. Verify the accepted identity, terminal projection, authoritative ledger, journal pair and balance changes.</p>
-    <div class="metrics"><div><small>HTTP requests</small><strong>{{ count }}</strong></div><div><small>Max in flight</small><strong>{{ concurrency }}</strong></div><div><small>Fixed amount</small><strong>R$ 1,00</strong></div></div>
-    <p class="muted">Expected evidence on a fresh stack: 12 confirmed acceptances, one payment ID, one debit/credit journal pair, source R$ 999,00 and destination R$ 1,00. These are acceptance criteria, not measured results.</p>
+    <div class="heading"><h2>01 / Idempotência concorrente</h2><span class="state">{{ checking() ? 'VERIFICANDO' : enabled() ? 'HABILITADO' : 'DESABILITADO' }}</span></div>
+    <p class="muted">Envie solicitações idênticas com uma única chave de idempotência. Verifique a identidade aceita, a projeção definitiva, o livro-razão oficial, o par de lançamentos e as alterações de saldo.</p>
+    <div class="metrics"><div><small>Requisições HTTP</small><strong>{{ count }}</strong></div><div><small>Máximo simultâneo</small><strong>{{ concurrency }}</strong></div><div><small>Valor fixo</small><strong>R$ 1,00</strong></div></div>
+    <p class="muted">Evidência esperada em ambiente novo: 12 aceites confirmados, um ID de pagamento, um par de débito e crédito, origem R$ 999,00 e destino R$ 1,00. São critérios de aceitação, não resultados medidos.</p>
   </section>
   <section class="panel">
-    <h2>02 / Balance contention</h2>
-    <p class="muted">Submit distinct payment intents against the same source account. Verify that insufficient funds prevent overspending.</p>
-    <div class="metrics"><div><small>Distinct payments</small><strong>{{ contentionCount }}</strong></div><div><small>Max in flight</small><strong>{{ contentionConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 100,00</strong></div></div>
-    <p class="muted">Expected on a fresh stack: 10 completed, 90 rejected for insufficient funds, 10 balanced journal pairs, source R$ 0,00 and destination R$ 1.000,00. These are acceptance criteria, not observed data.</p>
+    <h2>02 / Disputa pelo saldo</h2>
+    <p class="muted">Envie intenções de pagamento distintas a partir da mesma conta. Verifique se a insuficiência de saldo impede gastos acima do disponível.</p>
+    <div class="metrics"><div><small>Pagamentos distintos</small><strong>{{ contentionCount }}</strong></div><div><small>Máximo simultâneo</small><strong>{{ contentionConcurrency }}</strong></div><div><small>Valor por pagamento</small><strong>R$ 100,00</strong></div></div>
+    <p class="muted">Esperado em ambiente novo: 10 concluídos, 90 rejeitados por saldo insuficiente, 10 pares de lançamentos equilibrados, origem R$ 0,00 e destino R$ 1.000,00. São critérios de aceitação, não dados observados.</p>
   </section>
   <section class="panel">
-    <h2>03 / Asynchronous processing</h2>
-    <p class="muted">Observe actual request publication, financial projections and outcome publication in independent snapshots.</p>
-    <div class="metrics"><div><small>Distinct payments</small><strong>{{ asyncCount }}</strong></div><div><small>Max in flight</small><strong>{{ asyncConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 5,00</strong></div></div>
-    <p class="muted">Expected: 20 completed payments, 20 request events, 20 outcome events and 20 balanced journal pairs. No forced delay or broker controls.</p>
+    <h2>03 / Processamento assíncrono</h2>
+    <p class="muted">Observe a publicação real de solicitações, projeções financeiras e publicação de resultados em consultas independentes.</p>
+    <div class="metrics"><div><small>Pagamentos distintos</small><strong>{{ asyncCount }}</strong></div><div><small>Máximo simultâneo</small><strong>{{ asyncConcurrency }}</strong></div><div><small>Valor por pagamento</small><strong>R$ 5,00</strong></div></div>
+    <p class="muted">Esperado: 20 pagamentos concluídos, 20 eventos de solicitação, 20 eventos de resultado e 20 pares de lançamentos equilibrados. Sem atraso forçado ou controle do broker.</p>
   </section>
   <section class="panel">
-    <h2>04 / Throughput &amp; latency</h2>
-    <p class="muted">Fixed local workload; all 100 distinct BRL 1.00 payments must complete. Measure acceptance separately from terminal projection. This is not a production capacity benchmark.</p>
-    <div class="metrics"><div><small>Distinct payments</small><strong>{{ throughputCount }}</strong></div><div><small>Max in flight</small><strong>{{ throughputConcurrency }}</strong></div><div><small>Amount per payment</small><strong>R$ 1,00</strong></div></div>
+    <h2>04 / Vazão e latência</h2>
+    <p class="muted">Carga local fixa: os 100 pagamentos distintos de R$ 1,00 devem ser concluídos. O aceite é medido separadamente da projeção definitiva. Não é um teste de capacidade de produção.</p>
+    <div class="metrics"><div><small>Pagamentos distintos</small><strong>{{ throughputCount }}</strong></div><div><small>Máximo simultâneo</small><strong>{{ throughputConcurrency }}</strong></div><div><small>Valor por pagamento</small><strong>R$ 1,00</strong></div></div>
   </section>
   <section class="panel">
-    <h2>Run one experiment</h2>
+    <h2>Executar um experimento</h2>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (runKey(); as key) {
-      <div class="notice"><strong>Run identity reserved</strong><p class="identifier">{{ key }}</p><p class="muted">A new run is blocked in this tab. Leaving the page stops observation, not already accepted payments. Use <a routerLink="/transactions">Transactions</a> or <a routerLink="/events">Event Monitor</a> to investigate. Closing the tab loses this local record; it does not reset balances.</p></div>
+      <div class="notice"><strong>Identificador de execução reservado</strong><p class="identifier">{{ key }}</p><p class="muted">Uma nova execução está bloqueada nesta aba. Sair da página interrompe o acompanhamento, não os pagamentos já aceitos. Use <a routerLink="/transactions">Transações</a> ou <a routerLink="/events">Monitor de eventos</a> para investigar. Fechar a aba perde este registro local, mas não redefine os saldos.</p></div>
     } @else {
-      <label class="consent"><input type="checkbox" #ack (change)="consent.set(ack.checked)" [disabled]="!enabled() || busy() || checking()"> I confirm this is a fresh, idle, disposable fictional stack.</label>
+      <label class="consent"><input type="checkbox" #ack (change)="consent.set(ack.checked)" [disabled]="!enabled() || busy() || checking()"> Confirmo que este ambiente fictício é novo, ocioso e descartável.</label>
       <div class="heading">
-        <button class="primary" type="button" (click)="run(ack.checked, 'idempotency')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run idempotency experiment</button>
-        <button class="primary" type="button" (click)="run(ack.checked, 'contention')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run balance contention</button>
-        <button class="primary" type="button" (click)="run(ack.checked, 'async')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run asynchronous processing</button>
-        <button class="primary" type="button" (click)="run(ack.checked, 'throughput')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Run throughput &amp; latency</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'idempotency')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Executar teste de idempotência</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'contention')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Executar disputa pelo saldo</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'async')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Executar processamento assíncrono</button>
+        <button class="primary" type="button" (click)="run(ack.checked, 'throughput')" [disabled]="!consent() || !enabled() || checking() || busy() || !!error()">Executar teste de vazão e latência</button>
       </div>
     }
-    @if (busy()) { <p class="muted" role="status">{{ mode() === 'throughput' ? 'Throughput & latency' : mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }}: checking prerequisites, submitting bounded requests and observing settlement…</p> }
+    @if (busy()) { <p class="muted" role="status">{{ mode() === 'throughput' ? 'Vazão e latência' : mode() === 'async' ? 'Processamento assíncrono' : mode() === 'contention' ? 'Disputa pelo saldo' : 'Idempotência concorrente' }}: verificando pré-requisitos, enviando solicitações limitadas e acompanhando a liquidação…</p> }
   </section>
   @if ((mode() === 'async' || mode() === 'throughput') && samples().length) {
     <section class="panel">
-      <h2>Observed asynchronous progress</h2>
-      <p class="muted">Independent reads after submission, not a single atomic snapshot. Counts refer only to the submitted IDs. Short-lived states may not be observed.</p>
+      <h2>Progresso assíncrono observado</h2>
+      <p class="muted">Consultas independentes após o envio, não um único retrato atômico. As contagens consideram apenas os IDs enviados. Estados de curta duração podem não ser observados.</p>
       @if (samples().at(-1); as latest) {
         <div class="metrics">
-          <div><small>Pending</small><strong>{{ latest.pending }}</strong></div>
-          <div><small>Completed</small><strong>{{ latest.completed }}</strong></div>
-          <div><small>Rejected</small><strong>{{ latest.rejected }}</strong></div>
-          <div><small>Requests published</small><strong>{{ latest.requestPublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
-          <div><small>Outcomes published</small><strong>{{ latest.outcomePublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
+          <div><small>Pendentes</small><strong>{{ latest.pending }}</strong></div>
+          <div><small>Concluídos</small><strong>{{ latest.completed }}</strong></div>
+          <div><small>Rejeitados</small><strong>{{ latest.rejected }}</strong></div>
+          <div><small>Solicitações publicadas</small><strong>{{ latest.requestPublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
+          <div><small>Resultados publicados</small><strong>{{ latest.outcomePublished }}/{{ mode() === 'throughput' ? throughputCount : asyncCount }}</strong></div>
         </div>
       }
-      <div class="table-scroll"><table><thead><tr><th>Elapsed (ms)</th><th>Pending</th><th>Completed</th><th>Rejected</th><th>Request published</th><th>Outcome published</th></tr></thead><tbody>
+      <div class="table-scroll"><table><thead><tr><th>Tempo decorrido (ms)</th><th>Pendentes</th><th>Concluídos</th><th>Rejeitados</th><th>Solicitações publicadas</th><th>Resultados publicados</th></tr></thead><tbody>
         @for (sample of samples(); track $index) {
           <tr><td>{{ sample.elapsedMs }}</td><td>{{ sample.pending }}</td><td>{{ sample.completed }}</td><td>{{ sample.rejected }}</td><td>{{ sample.requestPublished }}</td><td>{{ sample.outcomePublished }}</td></tr>
         }
@@ -62,48 +62,48 @@
   }
   @if (result(); as report) {
     <section class="panel">
-      <div class="heading"><h2>{{ mode() === 'throughput' ? 'Throughput & latency' : mode() === 'async' ? 'Asynchronous processing' : mode() === 'contention' ? 'Balance contention' : 'Concurrent idempotency' }} — observed result</h2><span class="state" [attr.data-verdict]="report.verdict">{{ report.verdict.toUpperCase() }}</span></div>
+      <div class="heading"><h2>{{ mode() === 'throughput' ? 'Vazão e latência' : mode() === 'async' ? 'Processamento assíncrono' : mode() === 'contention' ? 'Disputa pelo saldo' : 'Idempotência concorrente' }} — resultado observado</h2><span class="state" [attr.data-verdict]="report.verdict">{{ displayLabel(report.verdict) }}</span></div>
       <p>{{ report.message }}</p>
-      <div class="metrics"><div><small>Attempt results</small><strong>{{ report.attempts.length }}</strong></div><div><small>Submission window</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
+      <div class="metrics"><div><small>Resultados das tentativas</small><strong>{{ report.attempts.length }}</strong></div><div><small>Janela de envio</small><strong>{{ report.submissionMs === null ? '—' : report.submissionMs + ' ms' }}</strong></div></div>
       @if (throughput(); as measured) {
         <div class="metrics">
-          <div><small>Confirmed HTTP 202</small><strong>{{ measured.accepted }}</strong></div>
-          <div><small>Unconfirmed attempts (%)</small><strong>{{ metric(measured.unconfirmedPercent) }}</strong></div>
-          <div><small>Confirmed acceptance / s</small><strong>{{ metric(measured.acceptanceRate) }}</strong></div>
-          <div><small>Verified completed / s (batch)</small><strong>{{ metric(measured.completedRate) }}</strong></div>
-          <div><small>Terminal batch observation (ms)</small><strong>{{ metric(measured.terminalMs) }}</strong></div>
+          <div><small>HTTP 202 confirmados</small><strong>{{ measured.accepted }}</strong></div>
+          <div><small>Tentativas não confirmadas (%)</small><strong>{{ metric(measured.unconfirmedPercent) }}</strong></div>
+          <div><small>Aceites confirmados / s</small><strong>{{ metric(measured.acceptanceRate) }}</strong></div>
+          <div><small>Conclusões verificadas / s (lote)</small><strong>{{ metric(measured.completedRate) }}</strong></div>
+          <div><small>Observação da conclusão do lote (ms)</small><strong>{{ metric(measured.terminalMs) }}</strong></div>
         </div>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Latency (ms)</th><th scope="col">Samples</th><th scope="col">Mean</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th><th scope="col">Max</th></tr></thead><tbody>
-          @for (row of [{ name: 'Confirmed HTTP 202', value: measured.http }, { name: 'Acceptance to terminal projection', value: measured.projection }]; track row.name) {
+        <div class="table-scroll"><table><thead><tr><th scope="col">Latência (ms)</th><th scope="col">Amostras</th><th scope="col">Média</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th><th scope="col">Máximo</th></tr></thead><tbody>
+          @for (row of [{ name: 'HTTP 202 confirmados', value: measured.http }, { name: 'Do aceite à projeção definitiva', value: measured.projection }]; track row.name) {
             @if (row.value; as d) {
               <tr><td>{{ row.name }}</td><td>{{ d.count }}</td><td>{{ metric(d.mean) }}</td><td>{{ metric(d.p50) }}</td><td>{{ metric(d.p95) }}</td><td>{{ metric(d.p99) }}</td><td>{{ metric(d.max) }}</td></tr>
-            } @else { <tr><td>{{ row.name }}</td><td colspan="6">Unavailable / unverified</td></tr> }
+            } @else { <tr><td>{{ row.name }}</td><td colspan="6">Indisponível / não verificado</td></tr> }
           }
         </tbody></table></div>
-        <p class="muted">Nearest-rank percentiles. HTTP timing uses the browser monotonic clock, excludes unconfirmed attempts from latency distribution, includes proxy/network. Projection latency uses payment updatedAt minus createdAt, with millisecond resolution and local clock assumptions. Batch completion rate uses time from first submission until the terminal snapshot was observed, including polling delay; it is not broker throughput. No production capacity inference.</p>
+        <p class="muted">Percentis pelo método nearest-rank. O tempo HTTP usa o relógio monotônico do navegador, exclui tentativas não confirmadas da distribuição de latência e inclui proxy e rede. A latência da projeção usa updatedAt menos createdAt, com resolução de milissegundos e pressupostos do relógio local. A taxa de conclusão do lote considera o tempo desde o primeiro envio até a observação do resultado definitivo, incluindo o atraso das consultas periódicas; não é a vazão do broker. Não permite inferir capacidade de produção.</p>
       }
       @if (contentionResult(); as observed) {
         <div class="metrics">
-          <div><small>Completed</small><strong>{{ observed.completed ?? '—' }}</strong></div>
-          <div><small>Rejected</small><strong>{{ observed.rejected ?? '—' }}</strong></div>
-          <div><small>Source balance</small><strong>{{ observed.sourceBalance === null ? '—' : money(observed.sourceBalance) }}</strong></div>
-          <div><small>Destination balance</small><strong>{{ observed.destinationBalance === null ? '—' : money(observed.destinationBalance) }}</strong></div>
-          <div><small>Terminal projection observed</small><strong>{{ observed.settlementMs === null ? '—' : observed.settlementMs + ' ms' }}</strong></div>
+          <div><small>Concluídos</small><strong>{{ observed.completed ?? '—' }}</strong></div>
+          <div><small>Rejeitados</small><strong>{{ observed.rejected ?? '—' }}</strong></div>
+          <div><small>Saldo de origem</small><strong>{{ observed.sourceBalance === null ? '—' : money(observed.sourceBalance) }}</strong></div>
+          <div><small>Saldo de destino</small><strong>{{ observed.destinationBalance === null ? '—' : money(observed.destinationBalance) }}</strong></div>
+          <div><small>Projeção definitiva observada</small><strong>{{ observed.settlementMs === null ? '—' : observed.settlementMs + ' ms' }}</strong></div>
         </div>
-        <p class="muted">Terminal observation includes submission and polling delay. Verification reads each authoritative ledger result and both statement sides; incomplete evidence is not a pass.</p>
+        <p class="muted">A observação definitiva inclui o envio e o atraso das consultas periódicas. A verificação consulta cada resultado oficial do livro-razão e os dois lados do extrato; evidência incompleta não significa aprovação.</p>
       }
-      @if (report.paymentId) { <p class="muted">Payment ID</p><p class="identifier">{{ report.paymentId }}</p> }
-      @if (report.journalId) { <p class="muted">Journal ID</p><p class="identifier">{{ report.journalId }}</p> }
+      @if (report.paymentId) { <p class="muted">ID do pagamento</p><p class="identifier">{{ report.paymentId }}</p> }
+      @if (report.journalId) { <p class="muted">ID do lançamento</p><p class="identifier">{{ report.journalId }}</p> }
       @if (report.attempts.length) {
-        <div class="table-scroll"><table><thead><tr><th scope="col">Request</th><th scope="col">HTTP observation</th><th scope="col">Elapsed</th><th scope="col">Payment ID</th></tr></thead><tbody>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Solicitação</th><th scope="col">Observação HTTP</th><th scope="col">Tempo decorrido</th><th scope="col">ID do pagamento</th></tr></thead><tbody>
           @for (attempt of report.attempts; track attempt.number) {
-            <tr><td>{{ attempt.number }}</td><td>{{ attempt.paymentId ? '202 confirmed' : 'Unconfirmed' }}</td><td>{{ attempt.elapsedMs }} ms</td><td class="identifier">{{ attempt.paymentId ?? '—' }}</td></tr>
+            <tr><td>{{ attempt.number }}</td><td>{{ attempt.paymentId ? '202 confirmado' : 'Não confirmado' }}</td><td>{{ attempt.elapsedMs }} ms</td><td class="identifier">{{ attempt.paymentId ?? '—' }}</td></tr>
           }
         </tbody></table></div>
       }
-      <p class="muted">Client-observed timings include the HTTP and proxy path. This is not a benchmark, and absence of a response is not financial rejection.</p>
+      <p class="muted">Os tempos observados pelo cliente incluem o percurso HTTP e proxy. Não é um teste de capacidade, e ausência de resposta não significa rejeição financeira.</p>
     </section>
   }
   <pe-resilience-panel />
-  <section class="panel"><h2>Next milestone</h2><p class="muted">Larger reproducible load workloads and deployment validation remain planned.</p></section>
+  <section class="panel"><h2>Testes adicionais</h2><p class="muted">Os testes de carga reproduzíveis e a validação de implantação local estão documentados no repositório.</p></section>
 </section>

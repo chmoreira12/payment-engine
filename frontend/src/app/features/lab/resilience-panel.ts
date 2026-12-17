@@ -5,36 +5,36 @@ import { EVIDENCE_RUN, RESILIENCE_EVIDENCE } from './resilience-evidence';
   selector: 'pe-resilience-panel',
   template: `
     <section class="panel" aria-labelledby="resilience-heading">
-      <p class="eyebrow">EXTERNAL ACCEPTANCE / HISTORICAL EVIDENCE</p>
-      <h2 id="resilience-heading">Resilience &amp; recovery</h2>
-      <p class="muted">Archived, manually verified evidence from End-to-End CI #{{ run.number }} on {{ run.date }} UTC.
-        These scenarios ran on a disposable GitHub Actions stack. They are not current runtime status,
-        live experiment results or infrastructure controls.</p>
+      <p class="eyebrow">ACEITAÇÃO EXTERNA / EVIDÊNCIAS HISTÓRICAS</p>
+      <h2 id="resilience-heading">Resiliência e recuperação</h2>
+      <p class="muted">Evidências arquivadas e verificadas manualmente da CI ponta a ponta #{{ run.number }} em {{ run.date }} UTC.
+        Estes cenários foram executados em um ambiente descartável do GitHub Actions. Não representam o estado atual,
+        resultados de experimentos ao vivo ou controles de infraestrutura.</p>
       <div class="provenance">
-        <a [href]="run.url" target="_blank" rel="noopener noreferrer">View original CI job</a>
-        <a [href]="run.sourceUrl" target="_blank" rel="noopener noreferrer">View pinned acceptance source</a>
+        <a [href]="run.url" target="_blank" rel="noopener noreferrer">Ver execução original da CI</a>
+        <a [href]="run.sourceUrl" target="_blank" rel="noopener noreferrer">Ver código de aceitação na revisão verificada</a>
         <code>{{ run.commit }}</code>
       </div>
       <div class="scenarios">
         @for (item of evidence; track item.id) {
           <article>
-            <div class="heading"><h3>{{ item.title }}</h3><span class="state">VERIFIED IN RUN #{{ run.number }}</span></div>
+            <div class="heading"><h3>{{ item.title }}</h3><span class="state">VERIFICADO NA EXECUÇÃO #{{ run.number }}</span></div>
             <dl>
-              <dt>Interruption</dt><dd>{{ item.interruption }}</dd>
-              <dt>Durable state</dt><dd>{{ item.durableState }}</dd>
-              <dt>Recovery evidence</dt><dd>{{ item.recovery }}</dd>
+              <dt>Interrupção</dt><dd>{{ item.interruption }}</dd>
+              <dt>Estado persistente</dt><dd>{{ item.durableState }}</dd>
+              <dt>Evidência de recuperação</dt><dd>{{ item.recovery }}</dd>
             </dl>
             <details>
-              <summary>Recorded CI log lines</summary>
+              <summary>Linhas originais do log da CI</summary>
               @for (line of item.logLines; track line) { <pre>{{ line }}</pre> }
             </details>
             <p class="muted">{{ item.limitation }}</p>
-            <a [href]="item.sourceUrl" target="_blank" rel="noopener noreferrer">Scenario source at verified commit</a>
+            <a [href]="item.sourceUrl" target="_blank" rel="noopener noreferrer">Código do cenário no commit verificado</a>
           </article>
         }
       </div>
-      <p class="muted">For newer evidence, inspect the original Actions runs. This historical snapshot is not automatically refreshed.
-        No fault injection, database reset, replay or broker control is exposed by the console.</p>
+      <p class="muted">Para evidências mais recentes, consulte as execuções originais do Actions. Este registro histórico não é atualizado automaticamente.
+        O console não disponibiliza injeção de falhas, redefinição de banco, reprocessamento ou controle do broker.</p>
     </section>
   `,
   styles: `

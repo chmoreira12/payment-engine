@@ -1,3 +1,4 @@
+import { displayLabel } from '../../core/api/display-label';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -40,6 +41,7 @@ export class Lab {
   readonly throughputConcurrency = THROUGHPUT_CONCURRENCY;
   readonly asyncCount = ASYNC_COUNT;
   readonly asyncConcurrency = ASYNC_CONCURRENCY;
+  readonly displayLabel = displayLabel;
   readonly mode = signal<'idempotency' | 'contention' | 'async' | 'throughput'>('idempotency');
   readonly count = REQUEST_COUNT;
   readonly contentionCount = CONTENTION_COUNT;
@@ -57,7 +59,7 @@ export class Lab {
     });
   }
 
-  metric(value: number | null): string { return value === null ? '—' : value.toFixed(1); }
+  metric(value: number | null): string { return value === null ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
 
   run(acknowledged: boolean, mode: 'idempotency' | 'contention' | 'async' | 'throughput' = 'idempotency'): void {
     if (!acknowledged || !this.auth.operator() || !this.auth.token() || !this.enabled()
