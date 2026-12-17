@@ -43,12 +43,12 @@ export class BalanceContention {
       }).pipe(
         catchError(() => of(null)),
         switchMap(v => {
-          if (!v || v.availability.enabled !== true) return of({ ...empty, message: 'Lab disabled or preflight unavailable. No payments sent.' });
+          if (!v || v.availability.enabled !== true) return of({ ...empty, message: 'Laboratório desabilitado ou verificação preliminar indisponível. Nenhum pagamento enviado.' });
           if (v.summary.pendingPayments !== 0 || v.summary.completedPayments !== 0 || v.summary.rejectedPayments !== 0
               || v.summary.unpublishedEvents !== 0 || v.source.balance !== '1000.00' || v.destination.balance !== '0.00'
               || !v.source.active || !v.destination.active || v.source.currency !== 'BRL' || v.destination.currency !== 'BRL'
-              || !v.reconciliation.consistent) return of({ ...empty, message: 'A fresh, idle disposable stack is required. No payments sent.' });
-          try { reserve(); } catch { return of({ ...empty, message: 'Run reservation failed. No payments sent.' }); }
+              || !v.reconciliation.consistent) return of({ ...empty, message: 'É necessário um ambiente novo, ocioso e descartável. Nenhum pagamento enviado.' });
+          try { reserve(); } catch { return of({ ...empty, message: 'Falha ao reservar a execução. Nenhum pagamento enviado.' }); }
           return this.submit(key, empty);
         }),
       );
@@ -72,9 +72,9 @@ export class BalanceContention {
           submissionMs: Math.round(performance.now() - start) };
         const ids = new Set(attempts.flatMap(a => a.paymentId ? [a.paymentId] : []));
         if (ids.size !== attempts.filter(a => a.paymentId !== null).length)
-          return of({ ...base, verdict: 'failed' as const, message: 'Distinct keys returned duplicate identities.' });
+          return of({ ...base, verdict: 'failed' as const, message: 'Chaves distintas retornaram identidades duplicadas.' });
         if (ids.size !== CONTENTION_COUNT)
-          return of({ ...base, verdict: 'inconclusive' as const, message: 'Not all acceptances confirmed. Inspect history; do not rerun.' });
+          return of({ ...base, verdict: 'inconclusive' as const, message: 'Nem todos os aceites foram confirmados. Consulte o histórico; não execute novamente.' });
         // One bounded page can contain all 100 records on the required fresh stack.
         return timer(0, 2000).pipe(
           exhaustMap(() => this.payment.list({ page: 0, size: CONTENTION_COUNT })),
@@ -86,7 +86,7 @@ export class BalanceContention {
             completed: items.filter(p => p.status === 'COMPLETED').length,
             rejected: items.filter(p => p.status === 'REJECTED').length })),
           catchError(() => of({ ...base, verdict: 'inconclusive' as const,
-            message: 'Terminal outcomes or verification unavailable within the observation window.' })),
+            message: 'Resultados definitivos ou verificação indisponíveis no período de observação.' })),
         );
       }),
     );
@@ -101,7 +101,7 @@ export class BalanceContention {
     if (completed.length !== 10 || rejected.length !== 90 || !items.every(matchesBody)
         || journalIds.size !== 10 || journalIds.has(null)
         || !rejected.every(p => p.reasonCode === 'INSUFFICIENT_FUNDS' && p.journalId === null)) {
-      return of({ ...base, verdict: 'failed', message: 'Observed terminal outcomes do not match the expected 10/90 split.' });
+      return of({ ...base, verdict: 'failed', message: 'Os resultados definitivos observados não correspondem à divisão esperada de 10/90.' });
     }
     return forkJoin({
       authoritative: from(items).pipe(
@@ -130,9 +130,9 @@ export class BalanceContention {
         && v.summary.pendingPayments === 0 && v.reconciliation.consistent;
       return { ...base, sourceBalance: v.source.balance, destinationBalance: v.destination.balance,
         verdict: valid ? 'passed' : 'failed',
-        message: valid ? '100 distinct identities, 10 completed, 90 insufficient-funds rejections and 10 balanced journal pairs verified.'
-          : 'Observed ledger evidence does not match the isolated experiment expectations.' } as ContentionResult;
+        message: valid ? '100 identidades distintas, 10 concluídos, 90 rejeições por saldo insuficiente e 10 pares de lançamentos equilibrados verificados.'
+          : 'A evidência contábil observada não corresponde ao esperado para o experimento isolado.' } as ContentionResult;
     }), catchError(() => of({ ...base, verdict: 'inconclusive' as const,
-      message: 'Terminal projection observed, but authoritative verification is incomplete.' })));
+      message: 'Projeção definitiva observada, mas a verificação contábil oficial está incompleta.' })));
   }
 }

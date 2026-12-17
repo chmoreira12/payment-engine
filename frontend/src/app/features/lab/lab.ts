@@ -51,11 +51,11 @@ export class Lab {
 
   constructor() {
     try { this.runKey.set(sessionStorage.getItem(this.storageKey)); }
-    catch { this.error.set('Run record unavailable. Experiments are disabled.'); }
+    catch { this.error.set('Registro de execução indisponível. Experimentos desabilitados.'); }
     this.api.labAvailability().pipe(takeUntilDestroyed(this.destroyRef),
       finalize(() => this.checking.set(false))).subscribe({
       next: value => this.enabled.set(value.enabled === true),
-      error: () => this.error.set('Could not confirm lab availability. No experiment may run.'),
+      error: () => this.error.set('Não foi possível confirmar a disponibilidade do laboratório. Nenhum experimento pode ser executado.'),
     });
   }
 
@@ -73,7 +73,7 @@ export class Lab {
     let key: string;
     try { key = crypto.randomUUID(); }
     catch {
-      this.error.set('Cannot generate a run identity.');
+      this.error.set('Não foi possível gerar um identificador de execução.');
       this.busy.set(false);
       return;
     }
@@ -92,7 +92,7 @@ export class Lab {
         if (mode === 'contention') this.contentionResult.set(result as ContentionResult);
         if (mode === 'throughput') this.throughput.set(measure(result as AsyncResult));
       },
-      error: () => this.error.set('Experiment interrupted. Acceptance may be unconfirmed; inspect history before further work.'),
+      error: () => this.error.set('Experimento interrompido. O aceite pode não estar confirmado; consulte o histórico antes de continuar.'),
     });
   }
 }

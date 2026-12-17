@@ -59,9 +59,9 @@ export class AsyncProcessing {
           || v.summary.unpublishedEvents !== 0 || v.source.balance !== '1000.00' || v.destination.balance !== '0.00'
           || !v.source.active || !v.destination.active || v.source.currency !== 'BRL'
           || v.destination.currency !== 'BRL' || !v.reconciliation.consistent) {
-          return of({ ...empty, message: 'Enabled, fresh, idle disposable stack required. No payments sent.' });
+          return of({ ...empty, message: 'É necessário um ambiente habilitado, novo, ocioso e descartável. Nenhum pagamento enviado.' });
         }
-        try { reserve(); } catch { return of({ ...empty, message: 'Run reservation failed. No payments sent.' }); }
+        try { reserve(); } catch { return of({ ...empty, message: 'Falha ao reservar a execução. Nenhum pagamento enviado.' }); }
         return this.submit(key, empty, progress, WORKLOADS[mode]);
       }));
     });
@@ -83,8 +83,8 @@ export class AsyncProcessing {
         const base = { ...empty, attempts: attempts.sort((a,b) => a.number-b.number), submissionMs: elapsed() };
         const confirmed = attempts.flatMap(a => a.paymentId ? [a.paymentId] : []);
         const ids = new Set(confirmed);
-        if (ids.size !== confirmed.length) return of({ ...base, verdict: 'failed' as const, message: 'Distinct keys returned duplicate identities.' });
-        if (ids.size !== workload.count) return of({ ...base, verdict: 'inconclusive' as const, message: 'Acceptance incomplete. Inspect history; do not rerun.' });
+        if (ids.size !== confirmed.length) return of({ ...base, verdict: 'failed' as const, message: 'Chaves distintas retornaram identidades duplicadas.' });
+        if (ids.size !== workload.count) return of({ ...base, verdict: 'inconclusive' as const, message: 'Aceite incompleto. Consulte o histórico; não execute novamente.' });
         const samples: ProgressSample[] = [];
         return timer(0, 1000).pipe(
           exhaustMap(() => forkJoin({
@@ -115,7 +115,7 @@ export class AsyncProcessing {
             terminalMs: samples.find(s => s.completed + s.rejected === workload.count)?.elapsedMs ?? null,
             samples: [...samples], projections: v.payments }, workload)),
           catchError(() => of({ ...base, samples: [...samples], verdict: 'inconclusive' as const,
-            message: 'Publication, terminal projection or authoritative verification unavailable within observation window.' })),
+            message: 'Publicação, projeção definitiva ou verificação contábil oficial indisponível no período de observação.' })),
         );
       }),
     );
@@ -132,7 +132,7 @@ export class AsyncProcessing {
         || new Set(journals.values()).size !== workload.count
         || !eventsMatch(requests, 'PaymentRequested', 'payments.requested.v1')
         || !eventsMatch(outcomes, 'PaymentCompleted', 'payments.outcomes.v1')) {
-      return of({ ...base, verdict: 'failed', message: 'Observed projection or event metadata differs from the expected workload.' });
+      return of({ ...base, verdict: 'failed', message: 'A projeção ou os metadados de eventos observados diferem da carga esperada.' });
     }
     const outcomeIds = new Map(outcomes.map(e => [e.paymentId, e.eventId]));
     return forkJoin({
@@ -157,8 +157,8 @@ export class AsyncProcessing {
         && v.summary.completedPayments === workload.count && v.summary.pendingPayments === 0
         && v.summary.rejectedPayments === 0 && v.summary.unpublishedEvents === 0 && v.reconciliation.consistent;
       return { ...base, verdict: valid ? 'passed' : 'failed', message: valid
-        ? workload.count + ' completed payments, ' + (workload.count * 2) + ' published events and ' + workload.count + ' balanced journal pairs verified.'
-        : 'Observed ledger evidence differs from the expected workload.' } as AsyncResult;
+        ? workload.count + ' pagamentos concluídos, ' + (workload.count * 2) + ' eventos publicados e ' + workload.count + ' pares de lançamentos equilibrados verificados.'
+        : 'A evidência contábil observada difere da carga esperada.' } as AsyncResult;
     }));
   }
 }
