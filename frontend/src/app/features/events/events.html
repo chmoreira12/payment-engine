@@ -1,13 +1,13 @@
 <section class="page">
-  <header class="heading"><div><p class="eyebrow">OPERATIONS / EVENT-DRIVEN SYSTEM</p><h1>Event Monitor</h1><p class="muted">Inspect durable outbox metadata and correlate independent observations of a payment.</p></div><button type="button" (click)="refresh()">↻ Refresh data</button></header>
-  <div class="notice"><strong>Publication is not settlement.</strong><p class="muted">PENDING means no publication acknowledgement recorded. RETRY_PENDING means previous publication failures. PUBLISHED means the broker acknowledgement is recorded in the outbox, not that a consumer committed its offset. Failure counts are historical. This is not a Kafka record or DLT browser.</p></div>
+  <header class="heading"><div><p class="eyebrow">OPERAÇÕES / SISTEMA ORIENTADO A EVENTOS</p><h1>Monitor de eventos</h1><p class="muted">Consulte os metadados persistentes do outbox e correlacione observações independentes de um pagamento.</p></div><button type="button" (click)="refresh()">↻ Atualizar dados</button></header>
+  <div class="notice"><strong>Publicação não significa liquidação.</strong><p class="muted">Pendente significa que não há confirmação de publicação registrada. Aguardando nova tentativa indica falhas anteriores de publicação. Publicado significa que a confirmação do broker foi registrada no outbox, não que um consumidor confirmou seu offset. As contagens de falhas são históricas. Esta tela não consulta diretamente registros do Kafka ou da DLT.</p></div>
   <section class="panel">
-    <h2>Event filters</h2>
+    <h2>Filtros de eventos</h2>
     <form class="filters" [formGroup]="filters" (ngSubmit)="applyFilters()">
-      <label>Payment ID<input formControlName="paymentId" placeholder="Payment UUID"></label>
-      <label>Publication state<select formControlName="state"><option value="">All</option><option>PENDING</option><option>RETRY_PENDING</option><option>PUBLISHED</option></select></label>
-      <label>From (UTC)<input type="date" formControlName="from"></label><label>To (exclusive UTC)<input type="date" formControlName="to"></label>
-      <button type="submit">Apply filters</button>
+      <label>ID do pagamento<input formControlName="paymentId" placeholder="UUID do pagamento"></label>
+      <label>Estado da publicação<select formControlName="state"><option value="">Todos</option><option value="PENDING">Pendente</option><option value="RETRY_PENDING">Aguardando nova tentativa</option><option value="PUBLISHED">Publicado</option></select></label>
+      <label>De (UTC)<input type="date" formControlName="from"></label><label>Até (exclusivo, UTC)<input type="date" formControlName="to"></label>
+      <button type="submit">Aplicar filtros</button>
     </form>
     @if (filterError()) { <p class="error" role="alert">{{ filterError() }}</p> }
   </section>
@@ -15,58 +15,58 @@
     @for (panel of panels; track panel.source) {
       <section class="panel">
         <h2>{{ panel.title }}</h2><p class="muted">{{ panel.scope }}</p>
-        @if (panel.busy()) { <p role="status" class="muted">Reading outbox…</p> }
+        @if (panel.busy()) { <p role="status" class="muted">Consultando outbox…</p> }
         @if (panel.error()) { <p role="alert" class="error">{{ panel.error() }}</p> }
         @if (panel.page(); as page) {
           @for (event of page.items; track event.eventId) {
             <article class="event">
-              <div class="heading"><strong>{{ event.eventType }}</strong><span class="state" [attr.data-state]="event.state">{{ event.state }}</span></div>
+              <div class="heading"><strong>{{ displayLabel(event.eventType) }}</strong><span class="state" [attr.data-state]="event.state">{{ displayLabel(event.state) }}</span></div>
               <p class="identifier">{{ event.paymentId }}</p>
-              <div class="heading"><span class="muted">{{ event.createdAt | date:'medium' }} · {{ event.failureCount }} recorded failure(s)</span><button type="button" (click)="inspect(event.paymentId)">Investigate</button></div>
+              <div class="heading"><span class="muted">{{ event.createdAt | date:'medium' }} · {{ event.failureCount }} falha(s) registrada(s)</span><button type="button" (click)="inspect(event.paymentId)">Investigar</button></div>
             </article>
-          } @empty { <p class="muted">No events found within this scope and filter.</p> }
-          <div class="heading pagination"><span class="muted">Page {{ page.page + 1 }}</span><div class="actions"><button type="button" [disabled]="page.page === 0" (click)="load(panel.source, page.page - 1)">Previous</button><button type="button" [disabled]="!page.hasNext || page.page >= 10000" (click)="load(panel.source, page.page + 1)">Next</button></div></div>
+          } @empty { <p class="muted">Nenhum evento encontrado neste escopo e filtro.</p> }
+          <div class="heading pagination"><span class="muted">Página {{ page.page + 1 }}</span><div class="actions"><button type="button" [disabled]="page.page === 0" (click)="load(panel.source, page.page - 1)">Anterior</button><button type="button" [disabled]="!page.hasNext || page.page >= 10000" (click)="load(panel.source, page.page + 1)">Próxima</button></div></div>
         }
       </section>
     }
   </div>
   <section class="panel">
-    <h2>Payment investigation</h2><p class="muted">Exact payment ID lookup, independent of the list filters. The four reads do not share an atomic snapshot.</p>
-    <form class="correlation" (ngSubmit)="inspect(correlation.value)"><label for="correlation">Payment UUID</label><input id="correlation" [formControl]="correlation" placeholder="Paste payment ID"><button type="submit">Investigate</button></form>
+    <h2>Investigação de pagamento</h2><p class="muted">Consulta pelo ID exato do pagamento, independente dos filtros da lista. As quatro consultas não compartilham um retrato atômico.</p>
+    <form class="correlation" (ngSubmit)="inspect(correlation.value)"><label for="correlation">UUID do pagamento</label><input id="correlation" [formControl]="correlation" placeholder="Cole o ID do pagamento"><button type="submit">Investigar</button></form>
     @if (correlationError()) { <p role="alert" class="error">{{ correlationError() }}</p> }
     @if (selectedId(); as id) { <p class="identifier">{{ id }}</p> }
-    @if (investigating()) { <p role="status" class="muted">Reading four independent observations…</p> }
+    @if (investigating()) { <p role="status" class="muted">Realizando quatro consultas independentes…</p> }
     @if (investigation(); as result) {
       <div class="split">
-        @for (side of [{ title: 'Request publication', data: result.request }, { title: 'Outcome publication', data: result.outcome }]; track side.title) {
+        @for (side of [{ title: 'Publicação da solicitação', data: result.request }, { title: 'Publicação do resultado', data: result.outcome }]; track side.title) {
           <article class="observation"><h3>{{ side.title }}</h3>
             @if (side.data.kind === 'available') {
               @for (event of side.data.value.items; track event.eventId) {
-                <div class="heading"><strong>{{ event.eventType }}</strong><span class="state" [attr.data-state]="event.state">{{ event.state }}</span></div>
-                <dl><dt>Event ID</dt><dd>{{ event.eventId }}</dd><dt>Topic</dt><dd>{{ event.topic }}</dd><dt>Kafka key</dt><dd>{{ event.eventKey }}</dd><dt>Created</dt><dd>{{ event.createdAt | date:'medium' }}</dd><dt>Published</dt><dd>{{ event.publishedAt ? (event.publishedAt | date:'medium') : 'Not recorded' }}</dd><dt>Recorded failures</dt><dd>{{ event.failureCount }}</dd><dt>Next attempt</dt><dd>{{ event.nextAttemptAt ? (event.nextAttemptAt | date:'medium') : 'None recorded' }}</dd></dl>
-              } @empty { <p class="muted">No matching event visible in this scope.</p> }
-              @if (side.data.value.hasNext) { <p class="muted">Additional records exist; inspect the filtered list.</p> }
-            } @else { <p class="error" role="alert">Event observation unavailable.</p> }
+                <div class="heading"><strong>{{ displayLabel(event.eventType) }}</strong><span class="state" [attr.data-state]="event.state">{{ displayLabel(event.state) }}</span></div>
+                <dl><dt>ID do evento</dt><dd>{{ event.eventId }}</dd><dt>Tópico</dt><dd>{{ event.topic }}</dd><dt>Chave Kafka</dt><dd>{{ event.eventKey }}</dd><dt>Criado em</dt><dd>{{ event.createdAt | date:'medium' }}</dd><dt>Publicado em</dt><dd>{{ event.publishedAt ? (event.publishedAt | date:'medium') : 'Não registrado' }}</dd><dt>Falhas registradas</dt><dd>{{ event.failureCount }}</dd><dt>Próxima tentativa</dt><dd>{{ event.nextAttemptAt ? (event.nextAttemptAt | date:'medium') : 'Nenhuma registrada' }}</dd></dl>
+              } @empty { <p class="muted">Nenhum evento correspondente visível neste escopo.</p> }
+              @if (side.data.value.hasNext) { <p class="muted">Há registros adicionais; consulte a lista filtrada.</p> }
+            } @else { <p class="error" role="alert">Consulta de eventos indisponível.</p> }
           </article>
         }
-        <article class="observation"><h3>Payment API projection</h3>
+        <article class="observation"><h3>Projeção da API de pagamentos</h3>
           @if (result.projection.kind === 'available') {
             @let payment = result.projection.value;
-            <div class="heading"><strong>{{ money(payment.amount) }}</strong><span class="state" [attr.data-state]="payment.status">{{ payment.status }}</span></div>
-            <dl><dt>Updated</dt><dd>{{ payment.updatedAt | date:'medium' }}</dd><dt>Journal ID</dt><dd>{{ payment.journalId ?? 'Not recorded' }}</dd><dt>Reason</dt><dd>{{ payment.reasonCode ?? 'Not recorded' }}</dd></dl>
-          } @else if (result.projection.kind === 'not-found') { <p class="muted">Payment not found in your caller scope.</p> }
-          @else { <p class="error" role="alert">Payment projection unavailable.</p> }
+            <div class="heading"><strong>{{ money(payment.amount) }}</strong><span class="state" [attr.data-state]="payment.status">{{ displayLabel(payment.status) }}</span></div>
+            <dl><dt>Atualizado em</dt><dd>{{ payment.updatedAt | date:'medium' }}</dd><dt>ID do lançamento</dt><dd>{{ payment.journalId ?? 'Não registrado' }}</dd><dt>Motivo</dt><dd>{{ payment.reasonCode ? displayLabel(payment.reasonCode) : 'Não registrado' }}</dd></dl>
+          } @else if (result.projection.kind === 'not-found') { <p class="muted">Pagamento não encontrado no escopo do seu usuário.</p> }
+          @else { <p class="error" role="alert">Projeção do pagamento indisponível.</p> }
         </article>
-        <article class="observation"><h3>Authoritative ledger result</h3>
+        <article class="observation"><h3>Resultado oficial do livro-razão</h3>
           @if (result.ledger.kind === 'available') {
             @let ledger = result.ledger.value;
-            <div class="heading"><strong>{{ money(ledger.amount) }}</strong><span class="state" [attr.data-state]="ledger.status">{{ ledger.status }}</span></div>
-            <dl><dt>Processed</dt><dd>{{ ledger.processedAt | date:'medium' }}</dd><dt>Journal ID</dt><dd>{{ ledger.journalId ?? 'Not recorded' }}</dd><dt>Reason</dt><dd>{{ ledger.reasonCode ?? 'Not recorded' }}</dd><dt>Outcome event ID</dt><dd>{{ ledger.outcomeEventId ?? 'Not recorded' }}</dd><dt>Outcome published</dt><dd>{{ ledger.outcomePublishedAt ? (ledger.outcomePublishedAt | date:'medium') : 'Not recorded' }}</dd></dl>
-          } @else if (result.ledger.kind === 'not-found') { <p class="muted">No processed ledger record observed. This does not prove rejection.</p> }
-          @else { <p class="error" role="alert">Ledger result unavailable.</p> }
+            <div class="heading"><strong>{{ money(ledger.amount) }}</strong><span class="state" [attr.data-state]="ledger.status">{{ displayLabel(ledger.status) }}</span></div>
+            <dl><dt>Processado em</dt><dd>{{ ledger.processedAt | date:'medium' }}</dd><dt>ID do lançamento</dt><dd>{{ ledger.journalId ?? 'Não registrado' }}</dd><dt>Motivo</dt><dd>{{ ledger.reasonCode ? displayLabel(ledger.reasonCode) : 'Não registrado' }}</dd><dt>ID do evento de resultado</dt><dd>{{ ledger.outcomeEventId ?? 'Não registrado' }}</dd><dt>Resultado publicado em</dt><dd>{{ ledger.outcomePublishedAt ? (ledger.outcomePublishedAt | date:'medium') : 'Não registrado' }}</dd></dl>
+          } @else if (result.ledger.kind === 'not-found') { <p class="muted">Nenhum registro processado encontrado no livro-razão. Isso não comprova rejeição.</p> }
+          @else { <p class="error" role="alert">Resultado contábil indisponível.</p> }
         </article>
       </div>
-      <p class="muted">A pending projection may coexist with a completed ledger result during eventual consistency. Missing data, scope restrictions and transport errors do not establish a financial outcome. Read-only investigation; no replay or mutation.</p>
+      <p class="muted">Uma projeção pendente pode coexistir com um resultado contábil concluído durante a consistência eventual. Dados ausentes, restrições de escopo e erros de comunicação não definem um resultado financeiro. Investigação somente leitura, sem reprocessamento ou alteração.</p>
     }
   </section>
 </section>

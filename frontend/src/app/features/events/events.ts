@@ -7,6 +7,7 @@ import { catchError, finalize, forkJoin, map, Observable, of, Subscription } fro
 import { EventApi, EventFilters, EventSource } from '../../core/api/event-api.service';
 import { PaymentApi } from '../../core/api/payment-api.service';
 import { LedgerPaymentSnapshot, OutboxEvent, Payment, PublicationState, Slice } from '../../core/api/models';
+import { displayLabel } from '../../core/api/display-label';
 import { formatBrl } from '../../core/api/money';
 
 type Read<T> = { kind: 'available'; value: T } | { kind: 'not-found' | 'unavailable' };
@@ -44,8 +45,8 @@ export class Events {
   private investigationRequest?: Subscription;
 
   readonly panels = [
-    panel('request', 'Request outbox', 'Payment Service · Authenticated caller scope'),
-    panel('outcome', 'Outcome outbox', 'Transaction Processor · System-wide operator scope'),
+    panel('request', 'Outbox de solicitações', 'Serviço de pagamentos · Escopo do usuário autenticado'),
+    panel('outcome', 'Outbox de resultados', 'Processador de transações · Escopo geral do operador'),
   ];
   readonly filters = this.fb.nonNullable.group({ paymentId: '', state: '', from: '', to: '' });
   readonly filterError = signal('');
@@ -55,6 +56,7 @@ export class Events {
   readonly investigation = signal<Investigation | null>(null);
   readonly investigating = signal(false);
   readonly money = formatBrl;
+  readonly displayLabel = displayLabel;
 
   constructor() { this.refresh(); }
 
@@ -70,7 +72,7 @@ export class Events {
       takeUntilDestroyed(this.destroyRef), finalize(() => target.busy.set(false)),
     ).subscribe({
       next: value => target.page.set(value),
-      error: () => target.error.set('Event metadata unavailable. Refresh to try again.'),
+      error: () => target.error.set('Metadados de eventos indisponíveis. Atualize para tentar novamente.'),
     });
   }
 
@@ -78,15 +80,15 @@ export class Events {
     const { paymentId, state, from, to } = this.filters.getRawValue();
     const id = paymentId.trim();
     if (id && !uuid.test(id)) {
-      this.filterError.set('Payment ID must be a UUID.');
+      this.filterError.set('O ID do pagamento deve ser um UUID.');
       return;
     }
     if (state && !['PENDING', 'RETRY_PENDING', 'PUBLISHED'].includes(state)) {
-      this.filterError.set('Invalid publication state.');
+      this.filterError.set('Estado de publicação inválido.');
       return;
     }
     if (from && to && from >= to) {
-      this.filterError.set('The end date must follow the start date.');
+      this.filterError.set('A data final deve ser posterior à inicial.');
       return;
     }
     this.filterError.set('');
@@ -106,7 +108,7 @@ export class Events {
   inspect(value: string): void {
     const id = value.trim().toLowerCase();
     if (!uuid.test(id)) {
-      this.correlationError.set('Enter a valid payment UUID.');
+      this.correlationError.set('Informe um UUID de pagamento válido.');
       return;
     }
     this.investigationRequest?.unsubscribe();

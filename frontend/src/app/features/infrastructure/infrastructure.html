@@ -1,9 +1,9 @@
 <section class="page">
   <header class="heading">
-    <div><p class="eyebrow">OPERATIONS / RUNTIME DIAGNOSTICS</p><h1>Infrastructure</h1><p class="muted">Read-only observations of service availability and operational signals.</p></div>
-    <button type="button" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Checking…' : '↻ Refresh checks' }}</button>
+    <div><p class="eyebrow">OPERAÇÕES / DIAGNÓSTICO DE EXECUÇÃO</p><h1>Infraestrutura</h1><p class="muted">Consultas somente leitura sobre disponibilidade dos serviços e indicadores operacionais.</p></div>
+    <button type="button" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Verificando…' : '↻ Atualizar verificações' }}</button>
   </header>
-  <div class="snapshot" aria-live="polite">@if (busy()) { Checking six probes and two operational endpoints… } @else if (refreshedAt(); as at) { Last check completed: {{ at | date:'medium' }} }<span>Manual snapshots · No continuous uptime measurement</span></div>
+  <div class="snapshot" aria-live="polite">@if (busy()) { Verificando seis sondas e dois endpoints operacionais… } @else if (refreshedAt(); as at) { Última verificação concluída: {{ at | date:'medium' }} }<span>Consultas manuais · Sem medição contínua de disponibilidade</span></div>
   <div class="split">
     @if (snapshots(); as services) {
       @for (service of services; track service.service) {
@@ -12,41 +12,41 @@
           @for (probe of service.probes; track probe.name) {
             <div class="probe"><div><strong>{{ probe.label }}</strong><small>HTTP {{ probe.observation.httpStatus ?? '—' }} · {{ probe.observation.elapsedMs }} ms</small></div><span class="state" [attr.data-tone]="tone(probe.observation)">{{ label(probe.observation) }}</span></div>
           }
-          <p class="muted">Elapsed time includes the browser and proxy path, not just server execution.</p>
+          <p class="muted">O tempo inclui o percurso pelo navegador e proxy, não apenas a execução no servidor.</p>
         </section>
       }
-    } @else { <p class="panel muted" role="status">Reading service probes…</p> }
+    } @else { <p class="panel muted" role="status">Consultando sondas dos serviços…</p> }
   </div>
-  <div class="notice"><strong>How to read these checks</strong><p class="muted">Liveness describes whether the application reports itself live. Readiness describes whether it reports accepting traffic; default probes do not establish all dependency health. Aggregate health is the configured Actuator health status. A missing or unexpected HTTP response is not proof that the JVM stopped.</p></div>
+  <div class="notice"><strong>Como interpretar as verificações</strong><p class="muted">Liveness indica se a aplicação se declara ativa. Readiness indica se ela se declara pronta para receber tráfego; as sondas padrão não comprovam a saúde de todas as dependências. A saúde geral é o estado configurado no Actuator. Uma resposta HTTP ausente ou inesperada não prova que a JVM parou.</p></div>
   <div class="split">
     <section class="panel">
-      <div class="heading"><h2>Payment delivery signals</h2><a routerLink="/events">Event Monitor →</a></div>
-      <p class="muted">System-wide request backlog from Payment Service.</p>
+      <div class="heading"><h2>Indicadores de entrega de pagamentos</h2><a routerLink="/events">Monitor de eventos →</a></div>
+      <p class="muted">Solicitações acumuladas de todo o serviço de pagamentos.</p>
       @if (summary(); as result) {
         @if (result.ok) {
-          <dl><div><dt>Pending payments</dt><dd>{{ result.value.pendingPayments }}</dd></div><div><dt>Stale pending</dt><dd>{{ result.value.stalePendingPayments }}</dd></div><div><dt>Unpublished requests</dt><dd>{{ result.value.unpublishedEvents }}</dd></div><div><dt>Deferred events</dt><dd>{{ result.value.deferredEvents }}</dd></div><div><dt>Oldest pending age</dt><dd>{{ result.value.oldestPendingAgeSeconds }} s</dd></div></dl>
-        } @else { <p class="error" role="alert">Payment operational summary unavailable.</p> }
-      } @else { <p class="muted" role="status">Reading payment operational signals…</p> }
-      <p class="muted">Backlog is durable outbox metadata, not Kafka consumer lag.</p>
+          <dl><div><dt>Pagamentos pendentes</dt><dd>{{ result.value.pendingPayments }}</dd></div><div><dt>Pendências antigas</dt><dd>{{ result.value.stalePendingPayments }}</dd></div><div><dt>Solicitações não publicadas</dt><dd>{{ result.value.unpublishedEvents }}</dd></div><div><dt>Eventos aguardando nova tentativa</dt><dd>{{ result.value.deferredEvents }}</dd></div><div><dt>Tempo da pendência mais antiga</dt><dd>{{ result.value.oldestPendingAgeSeconds }} s</dd></div></dl>
+        } @else { <p class="error" role="alert">Resumo operacional de pagamentos indisponível.</p> }
+      } @else { <p class="muted" role="status">Consultando indicadores operacionais de pagamentos…</p> }
+      <p class="muted">O acúmulo representa metadados persistentes do outbox, não o atraso dos consumidores Kafka.</p>
     </section>
     <section class="panel">
-      <div class="heading"><h2>Ledger integrity signals</h2><a routerLink="/accounts">Accounts →</a></div><p class="muted">Local reconciliation from Transaction Processor.</p>
+      <div class="heading"><h2>Indicadores de integridade contábil</h2><a routerLink="/accounts">Contas →</a></div><p class="muted">Conciliação local do processador de transações.</p>
       @if (reconciliation(); as result) {
         @if (result.ok) {
-          <span class="state" [attr.data-tone]="result.value.consistent ? 'up' : 'down'">{{ result.value.consistent ? 'Consistent snapshot' : 'Mismatch detected' }}</span>
-          <dl><div><dt>Accounts checked</dt><dd>{{ result.value.accountCount }}</dd></div><div><dt>Balance mismatches</dt><dd>{{ result.value.balanceMismatchCount }}</dd></div><div><dt>Inconsistent payments</dt><dd>{{ result.value.inconsistentPaymentCount }}</dd></div></dl>
-        } @else { <p class="error" role="alert">Ledger reconciliation unavailable.</p> }
-      } @else { <p class="muted" role="status">Reading ledger integrity…</p> }
-      <p class="muted">A local reconciliation result is not a cross-service audit or an availability check.</p>
+          <span class="state" [attr.data-tone]="result.value.consistent ? 'up' : 'down'">{{ result.value.consistent ? 'Conciliação consistente' : 'Divergência detectada' }}</span>
+          <dl><div><dt>Contas verificadas</dt><dd>{{ result.value.accountCount }}</dd></div><div><dt>Divergências de saldo</dt><dd>{{ result.value.balanceMismatchCount }}</dd></div><div><dt>Pagamentos inconsistentes</dt><dd>{{ result.value.inconsistentPaymentCount }}</dd></div></dl>
+        } @else { <p class="error" role="alert">Conciliação contábil indisponível.</p> }
+      } @else { <p class="muted" role="status">Consultando integridade contábil…</p> }
+      <p class="muted">A conciliação local não é uma auditoria entre serviços nem uma verificação de disponibilidade.</p>
     </section>
   </div>
   <section class="panel">
-    <h2>Configured local topology</h2><p class="muted">Architecture reference, not discovered runtime inventory.</p>
+    <h2>Topologia local configurada</h2><p class="muted">Referência de arquitetura, não um inventário descoberto em execução.</p>
     <div class="topology">
-      <article><strong>Payment Service</strong><small>Owns payments database</small><small>Request publisher · Outcome consumer</small></article>
-      <article><strong>Apache Kafka</strong><small>Request and outcome topics</small><small>3 partitions per topic · 1 configured broker</small></article>
-      <article><strong>Transaction Processor</strong><small>Owns ledger database</small><small>Request consumer · Outcome publisher</small></article>
+      <article><strong>Serviço de pagamentos</strong><small>Responsável pelo banco de pagamentos</small><small>Publicador de solicitações · Consumidor de resultados</small></article>
+      <article><strong>Apache Kafka</strong><small>Tópicos de solicitações e resultados</small><small>3 partições por tópico · 1 broker configurado</small></article>
+      <article><strong>Processador de transações</strong><small>Responsável pelo banco contábil</small><small>Consumidor de solicitações · Publicador de resultados</small></article>
     </div>
-    <p class="muted">Direct database and broker health, partition assignments, consumer lag, DLT counts, JVM resources and Kubernetes metrics are not measured by this screen. No restart, fault injection or replay controls.</p>
+    <p class="muted">Esta tela não mede diretamente a saúde dos bancos e do broker, atribuições de partições, atraso de consumidores, contagens de DLT, recursos da JVM ou métricas Kubernetes. Não há controles de reinicialização, injeção de falhas ou reprocessamento.</p>
   </section>
 </section>

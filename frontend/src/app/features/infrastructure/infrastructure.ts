@@ -1,3 +1,4 @@
+import { displayLabel } from '../../core/api/display-label';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -40,15 +41,15 @@ export class Infrastructure {
   readonly snapshots = signal<readonly ServiceSnapshot[] | null>(null);
   readonly summary = signal<Read<PaymentSummary> | null>(null);
   readonly reconciliation = signal<Read<LedgerReconciliation> | null>(null);
-  readonly names: Record<ServiceName, string> = { payment: 'Payment Service', ledger: 'Transaction Processor' };
+  readonly names: Record<ServiceName, string> = { payment: 'Serviço de pagamentos', ledger: 'Processador de transações' };
 
   constructor() { this.refresh(); }
 
   private service(service: ServiceName): Observable<ServiceSnapshot> {
     const probes: { name: ProbeName; label: string }[] = [
-      { name: 'health', label: 'Aggregate health' },
-      { name: 'liveness', label: 'Liveness' },
-      { name: 'readiness', label: 'Readiness' },
+      { name: 'health', label: 'Saúde geral' },
+      { name: 'liveness', label: 'Atividade (liveness)' },
+      { name: 'readiness', label: 'Prontidão (readiness)' },
     ];
     return forkJoin(probes.map(probe => this.health.probe(service, probe.name)
       .pipe(map(observation => ({ ...probe, observation })))))
@@ -76,8 +77,8 @@ export class Infrastructure {
   }
 
   label(value: ProbeObservation): string {
-    if (value.kind === 'reported') return value.status ?? 'UNKNOWN';
-    return value.kind === 'unreachable' ? 'NO RESPONSE' : 'UNVERIFIED';
+    if (value.kind === 'reported') return displayLabel(value.status ?? 'UNKNOWN');
+    return value.kind === 'unreachable' ? 'SEM RESPOSTA' : 'NÃO VERIFICADO';
   }
 
   tone(value: ProbeObservation): string {
