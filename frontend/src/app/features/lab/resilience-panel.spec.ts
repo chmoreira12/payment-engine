@@ -8,10 +8,10 @@ describe('Resilience evidence', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.textContent).toContain('not current runtime status');
+    expect(root.textContent).toContain('Não representam o estado atual');
     expect(root.textContent).toContain('2026-12-16');
-    expect(root.textContent).toContain('DLT is not a financial rejection');
-    expect(root.textContent).toContain('not exactly-once Kafka delivery');
+    expect(root.textContent).toContain('DLT não significa rejeição financeira');
+    expect(root.textContent).toContain('não entrega exatamente uma vez pelo Kafka');
     expect(root.querySelectorAll('article')).toHaveLength(5);
     expect(root.querySelectorAll('button, form, input')).toHaveLength(0);
     expect(root.querySelector('a')?.getAttribute('href')).toBe(EVIDENCE_RUN.url);

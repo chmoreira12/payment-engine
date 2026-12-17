@@ -67,7 +67,7 @@ describe('Transactions', () => {
     view.form.controls.amount.setValue('0.00');
     view.submit();
     http.expectNone(r => r.method === 'POST');
-    expect(view.submissionError()).toContain('positive decimal');
+    expect(view.submissionError()).toContain('valor positivo');
     view.filters.setValue({ status: 'COMPLETED', accountId: DEMO_A, from: '2026-12-14', to: '2026-12-16' });
     view.applyFilters();
     const query = http.expectOne(r => r.url === path);

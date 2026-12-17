@@ -31,12 +31,12 @@ describe('Infrastructure', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('OUT_OF_SERVICE');
-    expect(text).toContain('UNVERIFIED');
-    expect(text).toContain('NO RESPONSE');
+    expect(text).toContain('Fora de serviço');
+    expect(text).toContain('NÃO VERIFICADO');
+    expect(text).toContain('SEM RESPOSTA');
     expect(text).toContain('90 s');
-    expect(text).toContain('Ledger reconciliation unavailable');
-    expect(text).not.toContain('Consistent snapshot');
+    expect(text).toContain('Conciliação contábil indisponível');
+    expect(text).not.toContain('Conciliação consistente');
     expect(view.busy()).toBe(false);
     expect(view.refreshedAt()).not.toBeNull();
     http.verify();

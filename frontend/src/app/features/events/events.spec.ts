@@ -28,7 +28,7 @@ describe('Event Monitor', () => {
     http.expectOne(r => r.url === outcome).flush({}, { status: 503, statusText: 'Unavailable' });
     expect(view.panels[0].page()?.items).toEqual([event]);
     expect(view.panels[1].page()).toBeNull();
-    expect(view.panels[1].error()).toContain('unavailable');
+    expect(view.panels[1].error()).toContain('indisponíveis');
     view.load('request', 1);
     const next = http.expectOne(r => r.url === request);
     expect(next.request.params.get('page')).toBe('1');
@@ -65,12 +65,12 @@ describe('Event Monitor', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('PaymentRequested');
-    expect(text).toContain('PaymentCompleted');
-    expect(text).toContain('PENDING');
-    expect(text).toContain('COMPLETED');
+    expect(text).toContain('Pagamento solicitado');
+    expect(text).toContain('Pagamento concluído');
+    expect(text).toContain('Pendente');
+    expect(text).toContain('Concluído');
     expect(text).toContain('journal-1');
-    expect(text).toContain('Recorded failures');
+    expect(text).toContain('Falhas registradas');
     expect(view.investigating()).toBe(false);
     http.verify();
   });
@@ -97,8 +97,8 @@ describe('Event Monitor', () => {
     await fixture.whenStable();
     expect(view.investigation()?.ledger.kind).toBe('not-found');
     expect(view.investigation()?.outcome.kind).toBe('unavailable');
-    expect(fixture.nativeElement.textContent).toContain('does not prove rejection');
-    expect(fixture.nativeElement.textContent).toContain('not found in your caller scope');
+    expect(fixture.nativeElement.textContent).toContain('não comprova rejeição');
+    expect(fixture.nativeElement.textContent).toContain('não encontrado no escopo do seu usuário');
     http.verify();
   });
 });

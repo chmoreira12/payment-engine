@@ -61,8 +61,8 @@ describe('Accounts & ledger', () => {
     await fixture.whenStable();
     expect(view.detail()).toBeNull();
     expect(view.statement()?.items).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('Selected account balance unavailable');
-    expect(fixture.nativeElement.textContent).toContain('No journal entries match');
+    expect(fixture.nativeElement.textContent).toContain('Saldo da conta selecionada indisponível');
+    expect(fixture.nativeElement.textContent).toContain('Nenhum lançamento corresponde');
     expect(fixture.nativeElement.textContent).not.toContain('R$ 0,00');
     http.verify();
   });
@@ -77,7 +77,7 @@ describe('Accounts & ledger', () => {
     http.expectOne(r => r.url === base + '/a/statement').flush({ items: [entry], page: 0, size: 10, hasNext: false });
     view.filters.setValue({ direction: 'CREDIT', from: '2026-12-16', to: '2026-12-15' });
     view.applyFilters();
-    expect(view.filterError()).toContain('end date');
+    expect(view.filterError()).toContain('data final');
     http.expectNone(r => r.url.endsWith('/statement'));
     view.refresh();
     expect(view.detail()).toBeNull();
@@ -85,9 +85,9 @@ describe('Accounts & ledger', () => {
     http.expectOne(r => r.url === base).flush({}, { status: 503, statusText: 'Unavailable' });
     http.expectOne(base + '/a').flush({ ...a, balance: '750.00' });
     http.expectOne(r => r.url === base + '/a/statement').flush({}, { status: 503, statusText: 'Unavailable' });
-    expect(view.accountsError()).toContain('unavailable');
+    expect(view.accountsError()).toContain('indisponíveis');
     expect(view.detail()?.balance).toBe('750.00');
-    expect(view.statementError()).toContain('unavailable');
+    expect(view.statementError()).toContain('indisponível');
     http.verify();
   });
 });
