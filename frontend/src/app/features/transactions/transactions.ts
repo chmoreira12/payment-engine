@@ -7,6 +7,7 @@ import { exhaustMap, finalize, Subscription, takeUntil, takeWhile, timer } from 
 import { AuthService } from '../../core/auth/auth.service';
 import { PaymentApi, PaymentFilters } from '../../core/api/payment-api.service';
 import { CreatePayment, Payment, PaymentPage, PaymentStatus } from '../../core/api/models';
+import { displayLabel } from '../../core/api/display-label';
 import { formatBrl } from '../../core/api/money';
 import { DEMO_A, DEMO_B, DraftStore, PaymentDraft, validAccount, validPayment } from './payment-draft';
 
@@ -39,6 +40,7 @@ export class Transactions {
   readonly historyBusy = signal(false);
   readonly historyError = signal('');
   readonly money = formatBrl;
+  readonly displayLabel = displayLabel;
 
   constructor() {
     try {
@@ -48,7 +50,7 @@ export class Transactions {
       const saved = this.store.read();
       if (saved) this.lockDraft(saved);
     } catch {
-      this.storageError.set('Cannot recover the retry record. Submission is disabled to avoid generating a new key.');
+      this.storageError.set('Não foi possível recuperar o registro de nova tentativa. O envio está bloqueado para evitar gerar outra chave.');
     }
     this.loadHistory(0);
   }
@@ -72,7 +74,7 @@ export class Transactions {
     if (!draft) {
       const body: CreatePayment = { ...this.form.getRawValue(), currency: 'BRL' };
       if (!validPayment(body)) {
-        this.submissionError.set('Use two distinct UUIDs and a positive decimal amount with up to two fractional digits.');
+        this.submissionError.set('Informe dois UUIDs diferentes e um valor positivo com até duas casas decimais.');
         return;
       }
       try {
@@ -81,7 +83,7 @@ export class Transactions {
         this.store.save(draft);
         this.lockDraft(draft);
       } catch {
-        this.storageError.set('Cannot persist the retry record. No payment request was sent.');
+        this.storageError.set('Não foi possível salvar o registro de nova tentativa. Nenhum pagamento foi enviado.');
         return;
       }
     }
@@ -100,7 +102,7 @@ export class Transactions {
           this.form.enable();
           this.form.controls.amount.reset();
         } catch {
-          this.storageError.set('Payment response received, but the retry record could not be cleared. Do not create a new request.');
+          this.storageError.set('Resposta recebida, mas o registro de nova tentativa não pôde ser removido. Não crie outra solicitação.');
         }
         this.loadHistory(0);
         if (payment.status === 'PENDING') this.watch();
@@ -108,10 +110,10 @@ export class Transactions {
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.submissionError.set(status === 409
-          ? 'Idempotency conflict. Inspect the original request before proceeding.'
+          ? 'Conflito de idempotência. Consulte a solicitação original antes de continuar.'
           : status === 400
-            ? 'The API rejected the request parameters. Review the request before starting another.'
-            : 'Acceptance not confirmed. Retry the exact saved request with its original key.');
+            ? 'A API rejeitou os parâmetros. Revise a solicitação antes de iniciar outra.'
+            : 'Aceite não confirmado. Reenvie a solicitação salva com a chave original.');
       },
     });
   }
@@ -125,18 +127,18 @@ export class Transactions {
       this.form.controls.amount.reset();
       this.submissionError.set('');
     } catch {
-      this.storageError.set('Could not remove the retry record. No new request will be sent.');
+      this.storageError.set('Não foi possível remover o registro. Nenhuma nova solicitação será enviada.');
     }
   }
 
   applyFilters(): void {
     const { status, accountId, from, to } = this.filters.getRawValue();
     if (accountId && !validAccount(accountId)) {
-      this.historyError.set('Account filter must be a UUID.');
+      this.historyError.set('O filtro de conta deve ser um UUID.');
       return;
     }
     if (from && to && from >= to) {
-      this.historyError.set('The end date must follow the start date.');
+      this.historyError.set('A data final deve ser posterior à inicial.');
       return;
     }
     this.appliedFilters = {
@@ -158,7 +160,7 @@ export class Transactions {
       takeUntilDestroyed(this.destroyRef), finalize(() => this.historyBusy.set(false)),
     ).subscribe({
       next: value => this.history.set(value),
-      error: () => this.historyError.set('Payment history unavailable. Refresh to try again.'),
+      error: () => this.historyError.set('Histórico de pagamentos indisponível. Atualize para tentar novamente.'),
     });
   }
 
@@ -178,7 +180,7 @@ export class Transactions {
   watch(): void {
     const current = this.selected();
     if (!current || current.status !== 'PENDING' || this.watching()) return;
-    this.watchMessage.set('Watching status for up to 30 seconds.');
+    this.watchMessage.set('Acompanhando a situação por até 30 segundos.');
     this.watching.set(true);
     this.watcher = timer(0, 2000).pipe(
       exhaustMap(() => this.api.find(current.id)),
@@ -189,13 +191,13 @@ export class Transactions {
       next: payment => {
         this.selected.set(payment);
         if (payment.status !== 'PENDING') {
-          this.watchMessage.set('Terminal outcome received.');
+          this.watchMessage.set('Resultado definitivo recebido.');
           this.loadHistory(0);
         }
       },
-      error: () => this.watchMessage.set('Status unavailable. The last observed status is not a new outcome.'),
+      error: () => this.watchMessage.set('Situação indisponível. O último estado observado não é um novo resultado.'),
       complete: () => {
-        if (this.selected()?.status === 'PENDING') this.watchMessage.set('Watch ended. Payment may still be processing; check again.');
+        if (this.selected()?.status === 'PENDING') this.watchMessage.set('Acompanhamento encerrado. O pagamento ainda pode estar em processamento; consulte novamente.');
       },
     });
   }

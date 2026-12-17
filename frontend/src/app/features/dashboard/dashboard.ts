@@ -6,6 +6,7 @@ import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
 import { PaymentApi } from '../../core/api/payment-api.service';
 import { LedgerApi } from '../../core/api/ledger-api.service';
 import { Account, LedgerReconciliation, PaymentPage, PaymentSummary, Slice } from '../../core/api/models';
+import { displayLabel } from '../../core/api/display-label';
 import { formatBrl } from '../../core/api/money';
 
 type Result<T> = { ok: true; value: T } | { ok: false };
@@ -32,6 +33,7 @@ export class Dashboard {
   readonly accounts = signal<Result<Slice<Account>> | null>(null);
   readonly history = signal<Result<PaymentPage> | null>(null);
   readonly money = formatBrl;
+  readonly displayLabel = displayLabel;
 
   constructor() { this.refresh(); }
 

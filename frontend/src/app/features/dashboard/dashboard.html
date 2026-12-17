@@ -1,85 +1,85 @@
 <section class="page">
   <div class="page-header">
-    <div><p class="eyebrow">OPERATIONS / OVERVIEW</p><h1>Financial overview</h1><p class="muted">Settlement activity, durable event backlog and ledger integrity.</p></div>
-    <button type="button" class="refresh" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Refreshing…' : '↻ Refresh data' }}</button>
+    <div><p class="eyebrow">OPERAÇÕES / VISÃO GERAL</p><h1>Visão geral financeira</h1><p class="muted">Atividade de liquidação, eventos aguardando publicação e integridade do livro-razão.</p></div>
+    <button type="button" class="refresh" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Atualizando…' : '↻ Refresh data' }}</button>
   </div>
   <div class="snapshot">
     <span class="snapshot-dot" aria-hidden="true"></span>
-    <span aria-live="polite">@if (busy()) { Reading both services… } @else if (refreshedAt(); as at) { Last refresh attempt: {{ at | date:'mediumTime' }} }</span>
-    <span class="muted">Independent service snapshots · Local demo</span>
+    <span aria-live="polite">@if (busy()) { Consultando os dois serviços… } @else if (refreshedAt(); as at) { Última tentativa de atualização: {{ at | date:'mediumTime' }} }</span>
+    <span class="muted">Consultas independentes aos serviços · Demonstração local</span>
   </div>
 
-  <div class="section-heading"><h2>Payment activity</h2><span class="muted">System-wide operator summary</span></div>
+  <div class="section-heading"><h2>Atividade de pagamentos</h2><span class="muted">Resumo geral para o operador</span></div>
   @if (summary(); as result) {
     @if (result.ok) {
       @let s = result.value;
       <div class="metrics">
-        <article class="panel metric"><span class="metric-label">Completed</span><strong class="value good">{{ s.completedPayments }}</strong><small>Projected successful settlements</small></article>
-        <article class="panel metric"><span class="metric-label">Pending</span><strong class="value amber">{{ s.pendingPayments }}</strong><small>Accepted, awaiting outcome</small></article>
-        <article class="panel metric"><span class="metric-label">Rejected</span><strong class="value">{{ s.rejectedPayments }}</strong><small>Business-rule rejections</small></article>
-        <article class="panel metric"><span class="metric-label">Stale pending</span><strong class="value" [class.amber]="s.stalePendingPayments > 0">{{ s.stalePendingPayments }}</strong><small>Older than 60 seconds</small></article>
+        <article class="panel metric"><span class="metric-label">Concluídos</span><strong class="value good">{{ s.completedPayments }}</strong><small>Liquidações concluídas na projeção</small></article>
+        <article class="panel metric"><span class="metric-label">Pendentes</span><strong class="value amber">{{ s.pendingPayments }}</strong><small>Aceitos, aguardando resultado</small></article>
+        <article class="panel metric"><span class="metric-label">Rejeitados</span><strong class="value">{{ s.rejectedPayments }}</strong><small>Rejeições por regras de negócio</small></article>
+        <article class="panel metric"><span class="metric-label">Pendências antigas</span><strong class="value" [class.amber]="s.stalePendingPayments > 0">{{ s.stalePendingPayments }}</strong><small>Há mais de 60 segundos</small></article>
       </div>
       <div class="panel backlog">
-        <div><span class="metric-label">Unpublished requests</span><strong>{{ s.unpublishedEvents }}</strong></div>
-        <div><span class="metric-label">Retry backlog</span><strong>{{ s.deferredEvents }}</strong></div>
-        <div><span class="metric-label">Oldest pending age</span><strong>{{ s.oldestPendingAgeSeconds }} s</strong></div>
-        <p class="muted">Unpublished and stale states indicate investigation needs, not a financial rejection.</p>
+        <div><span class="metric-label">Solicitações não publicadas</span><strong>{{ s.unpublishedEvents }}</strong></div>
+        <div><span class="metric-label">Eventos aguardando nova tentativa</span><strong>{{ s.deferredEvents }}</strong></div>
+        <div><span class="metric-label">Tempo da pendência mais antiga</span><strong>{{ s.oldestPendingAgeSeconds }} s</strong></div>
+        <p class="muted">Eventos não publicados e pendências antigas exigem investigação, não indicam rejeição financeira.</p>
       </div>
     } @else {
-      <p class="panel error" role="alert">Payment summary unavailable. Refresh to try again.</p>
+      <p class="panel error" role="alert">Resumo de pagamentos indisponível. Atualize para tentar novamente.</p>
     }
-  } @else { <p class="panel muted" role="status">Loading payment activity…</p> }
+  } @else { <p class="panel muted" role="status">Carregando atividade de pagamentos…</p> }
 
   <div class="split">
     <section class="panel">
-      <div class="section-heading"><h2>Ledger integrity</h2><span class="source">TRANSACTION PROCESSOR</span></div>
+      <div class="section-heading"><h2>Integridade do livro-razão</h2><span class="source">PROCESSADOR DE TRANSAÇÕES</span></div>
       @if (reconciliation(); as result) {
         @if (result.ok) {
           @let ledger = result.value;
-          <div class="integrity" [class.warn]="!ledger.consistent"><strong>{{ ledger.consistent ? 'Consistent snapshot' : 'Mismatch detected' }}</strong><small>Local ledger reconciliation</small></div>
+          <div class="integrity" [class.warn]="!ledger.consistent"><strong>{{ ledger.consistent ? 'Conciliação consistente' : 'Divergência detectada' }}</strong><small>Conciliação contábil local</small></div>
           <dl>
-            <div><dt>Accounts checked</dt><dd>{{ ledger.accountCount }}</dd></div>
-            <div><dt>Balance mismatches</dt><dd>{{ ledger.balanceMismatchCount }}</dd></div>
-            <div><dt>Inconsistent payments</dt><dd>{{ ledger.inconsistentPaymentCount }}</dd></div>
-            <div><dt>Total debits</dt><dd>{{ money(ledger.totalDebits) }}</dd></div>
-            <div><dt>Total credits</dt><dd>{{ money(ledger.totalCredits) }}</dd></div>
-            <div><dt>Signed balance (incl. clearing)</dt><dd>{{ money(ledger.totalBalance) }}</dd></div>
+            <div><dt>Contas verificadas</dt><dd>{{ ledger.accountCount }}</dd></div>
+            <div><dt>Divergências de saldo</dt><dd>{{ ledger.balanceMismatchCount }}</dd></div>
+            <div><dt>Pagamentos inconsistentes</dt><dd>{{ ledger.inconsistentPaymentCount }}</dd></div>
+            <div><dt>Total de débitos</dt><dd>{{ money(ledger.totalDebits) }}</dd></div>
+            <div><dt>Total de créditos</dt><dd>{{ money(ledger.totalCredits) }}</dd></div>
+            <div><dt>Saldo líquido (incluindo compensação)</dt><dd>{{ money(ledger.totalBalance) }}</dd></div>
           </dl>
-        } @else { <p class="error" role="alert">Ledger reconciliation unavailable.</p> }
-      } @else { <p class="muted" role="status">Checking ledger…</p> }
-      <p class="footnote">Checks the local database only. Not a cross-service audit.</p>
+        } @else { <p class="error" role="alert">Conciliação contábil indisponível.</p> }
+      } @else { <p class="muted" role="status">Verificando livro-razão…</p> }
+      <p class="footnote">Verifica somente o banco local. Não é uma auditoria entre serviços.</p>
     </section>
     <section class="panel">
-      <div class="section-heading"><h2>Customer accounts</h2><a routerLink="/accounts">Accounts →</a></div>
+      <div class="section-heading"><h2>Contas de clientes</h2><a routerLink="/accounts">Contas →</a></div>
       @if (accounts(); as result) {
         @if (result.ok) {
-          @for (account of result.value.items; track account.id) {
+          @for (account de result.value.items; track account.id) {
             <div class="account">
-              <div class="account-info"><span class="account-icon" aria-hidden="true">▤</span><div><strong>{{ account.name }}</strong><small>{{ account.active ? 'Active' : 'Inactive' }} · {{ account.currency }}</small></div></div>
+              <div class="account-info"><span class="account-icon" aria-hidden="true">▤</span><div><strong>{{ displayLabel(account.name) }}</strong><small>{{ account.active ? 'Ativa' : 'Inativa' }} · {{ account.currency }}</small></div></div>
               <strong class="amount">{{ money(account.balance) }}</strong>
             </div>
-          } @empty { <p class="muted">No customer accounts found.</p> }
-          @if (result.value.hasNext) { <p class="footnote">Showing the first five accounts.</p> }
-        } @else { <p class="error" role="alert">Account balances unavailable.</p> }
-      } @else { <p class="muted" role="status">Loading accounts…</p> }
-      <p class="footnote">Authoritative ledger balances; clearing account excluded.</p>
+          } @empty { <p class="muted">Nenhuma conta de cliente encontrada.</p> }
+          @if (result.value.hasPróxima) { <p class="footnote">Exibindo as cinco primeiras contas.</p> }
+        } @else { <p class="error" role="alert">Saldos das contas indisponíveis.</p> }
+      } @else { <p class="muted" role="status">Carregando contas…</p> }
+      <p class="footnote">Saldos oficiais do livro-razão; conta de compensação excluída.</p>
     </section>
   </div>
 
   <section class="panel recent">
-    <div class="section-heading"><div><h2>Recent payments</h2><span class="muted">Your authenticated caller scope · Latest five</span></div><a routerLink="/transactions">Transactions →</a></div>
+    <div class="section-heading"><div><h2>Pagamentos recentes</h2><span class="muted">Seu usuário autenticado · Últimos cinco pagamentos</span></div><a routerLink="/transactions">Transações →</a></div>
     @if (history(); as result) {
       @if (result.ok) {
         @if (result.value.items.length) {
           <div class="table-scroll"><table>
-            <thead><tr><th scope="col">Payment ID</th><th scope="col">Created</th><th scope="col">Amount</th><th scope="col">Status</th></tr></thead>
-            <tbody>@for (payment of result.value.items; track payment.id) {
-              <tr><td class="identifier" [title]="payment.id">{{ payment.id }}</td><td>{{ payment.createdAt | date:'medium' }}</td><td class="amount">{{ money(payment.amount) }}</td><td><span class="status" [attr.data-status]="payment.status">{{ payment.status }}</span></td></tr>
+            <thead><tr><th scope="col">ID do pagamento</th><th scope="col">Criado em</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
+            <tbody>@for (payment de result.value.items; track payment.id) {
+              <tr><td class="identifier" [title]="payment.id">{{ payment.id }}</td><td>{{ payment.createdAt | date:'medium' }}</td><td class="amount">{{ money(payment.amount) }}</td><td><span class="status" [attr.data-status]="payment.status">{{ displayLabel(payment.status) }}</span></td></tr>
             }</tbody>
           </table></div>
-        } @else { <p class="muted">No payments in your scope.</p> }
-        <p class="footnote">{{ result.value.totalElements }} payment(s) in this caller scope. Counts above are system-wide.</p>
-      } @else { <p class="error" role="alert">Recent payments unavailable.</p> }
-    } @else { <p class="muted" role="status">Loading recent payments…</p> }
+        } @else { <p class="muted">Nenhum pagamento para seu usuário.</p> }
+        <p class="footnote">{{ result.value.totalElements }} pagamento(s) deste usuário. Os totais acima são gerais.</p>
+      } @else { <p class="error" role="alert">Pagamentos recentes indisponíveis.</p> }
+    } @else { <p class="muted" role="status">Carregando pagamentos recentes…</p> }
   </section>
 </section>

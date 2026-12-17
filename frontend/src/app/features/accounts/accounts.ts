@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Subscription } from 'rxjs';
 import { LedgerApi, StatementFilters } from '../../core/api/ledger-api.service';
 import { Account, Slice, StatementDirection, StatementEntry } from '../../core/api/models';
+import { displayLabel } from '../../core/api/display-label';
 import { formatBrl } from '../../core/api/money';
 
 @Component({
@@ -37,6 +38,7 @@ export class Accounts {
   readonly filterError = signal('');
   readonly filters = this.fb.nonNullable.group({ direction: '', from: '', to: '' });
   readonly money = formatBrl;
+  readonly displayLabel = displayLabel;
 
   constructor() { this.loadAccounts(0); }
 
@@ -51,7 +53,7 @@ export class Accounts {
       takeUntilDestroyed(this.destroyRef), finalize(() => this.accountsBusy.set(false)),
     ).subscribe({
       next: value => this.accounts.set(value),
-      error: () => this.accountsError.set('Customer accounts unavailable. Refresh to try again.'),
+      error: () => this.accountsError.set('Contas de clientes indisponíveis. Atualize para tentar novamente.'),
     });
   }
 
@@ -83,18 +85,18 @@ export class Accounts {
       takeUntilDestroyed(this.destroyRef), finalize(() => this.detailBusy.set(false)),
     ).subscribe({
       next: value => this.detail.set(value),
-      error: () => this.detailError.set('Selected account balance unavailable.'),
+      error: () => this.detailError.set('Saldo da conta selecionada indisponível.'),
     });
   }
 
   applyFilters(): void {
     const { direction, from, to } = this.filters.getRawValue();
     if (direction && direction !== 'DEBIT' && direction !== 'CREDIT') {
-      this.filterError.set('Invalid statement direction.');
+      this.filterError.set('Tipo de lançamento inválido.');
       return;
     }
     if (from && to && from >= to) {
-      this.filterError.set('The end date must follow the start date.');
+      this.filterError.set('A data final deve ser posterior à inicial.');
       return;
     }
     this.filterError.set('');
@@ -118,7 +120,7 @@ export class Accounts {
       takeUntilDestroyed(this.destroyRef), finalize(() => this.statementBusy.set(false)),
     ).subscribe({
       next: value => this.statement.set(value),
-      error: () => this.statementError.set('Journal statement unavailable. Refresh to try again.'),
+      error: () => this.statementError.set('Extrato indisponível. Atualize para tentar novamente.'),
     });
   }
 }
