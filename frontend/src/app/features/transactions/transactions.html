@@ -4,7 +4,7 @@
     <section class="panel">
       <h2>Criar pagamento</h2><p class="muted">Somente BRL · Valores decimais exatos, com ponto como separador.</p>
       <form [formGroup]="form" (ngSubmit)="submit()">
-        <div class="actions"><button type="button" (click)="useDemo()" [disabled]="!!draft() || submitting()">Demo A → B</button><button type="button" (click)="useDemo(true)" [disabled]="!!draft() || submitting()">Demo B → A</button></div>
+        <div class="actions"><button type="button" (click)="useDemo()" [disabled]="!!draft() || submitting()">Conta A → B</button><button type="button" (click)="useDemo(true)" [disabled]="!!draft() || submitting()">Conta B → A</button></div>
         <label for="source">UUID da conta de origem</label><input id="source" formControlName="sourceAccountId">
         <label for="destination">UUID da conta de destino</label><input id="destination" formControlName="destinationAccountId">
         <label for="amount">Valor (BRL)</label><input id="amount" formControlName="amount" inputmode="decimal" placeholder="25.00" maxlength="20">
@@ -56,7 +56,7 @@
     @if (historyBusy()) { <p role="status" class="muted">Carregando histórico…</p> }
     @if (history(); as page) {
       <div class="table-scroll"><table><thead><tr><th>ID do pagamento</th><th>Criado em</th><th>Valor</th><th>Situação</th><th>Detalhes</th></tr></thead><tbody>
-        @for (payment de page.items; track payment.id) {
+        @for (payment of page.items; track payment.id) {
           <tr><td class="id">{{ payment.id }}</td><td>{{ payment.createdAt | date:'medium' }}</td><td>{{ money(payment.amount) }}</td><td><span class="status" [attr.data-status]="payment.status">{{ displayLabel(payment.status) }}</span></td><td><button type="button" (click)="select(payment)">Consultar</button></td></tr>
         } @empty { <tr><td colspan="5" class="muted">Nenhum pagamento corresponde aos filtros.</td></tr> }
       </tbody></table></div>

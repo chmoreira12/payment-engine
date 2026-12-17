@@ -6,7 +6,7 @@
       @if (accountsBusy()) { <p role="status" class="muted">Carregando contas…</p> }
       @if (accountsError()) { <p role="alert" class="error">{{ accountsError() }}</p> }
       @if (accounts(); as page) {
-        @for (account de page.items; track account.id) {
+        @for (account of page.items; track account.id) {
           <button class="account" type="button" [class.selected]="selectedId() === account.id" [attr.aria-pressed]="selectedId() === account.id" (click)="select(account.id)">
             <span class="account-icon" aria-hidden="true">▤</span><span class="account-name"><strong>{{ displayLabel(account.name) }}</strong><small>{{ account.active ? 'Ativa' : 'Inativa' }} · {{ account.currency }}</small></span><strong class="amount">{{ money(account.balance) }}</strong>
           </button>
@@ -40,7 +40,7 @@
       @if (statementError()) { <p role="alert" class="error">{{ statementError() }}</p> }
       @if (statement(); as page) {
         <div class="table-scroll"><table><thead><tr><th scope="col">Criado em</th><th scope="col">Lançamento</th><th scope="col">Valor</th><th scope="col">Lançamento / pagamento</th><th scope="col">Contraparte</th></tr></thead><tbody>
-          @for (entry de page.items; track entry.journalId) {
+          @for (entry of page.items; track entry.journalId) {
             <tr><td>{{ entry.createdAt | date:'medium' }}</td><td><span class="direction" [attr.data-direction]="entry.direction">{{ displayLabel(entry.direction) }}</span><small>{{ entry.kind === 'OPENING' ? 'Lançamento de abertura' : 'Pagamento' }}</small></td><td class="amount" [class.credit]="entry.direction === 'CREDIT'">{{ entry.direction === 'CREDIT' ? '+' : '−' }} {{ money(entry.amount) }}</td><td class="identifier">{{ entry.journalId }}<small>{{ entry.paymentId ?? 'Sem ID de pagamento (abertura)' }}</small></td><td class="identifier">{{ entry.counterpartyAccountId }}</td></tr>
           } @empty { <tr><td colspan="5" class="muted">Nenhum lançamento corresponde aos filtros.</td></tr> }
         </tbody></table></div>

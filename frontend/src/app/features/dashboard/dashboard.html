@@ -1,7 +1,7 @@
 <section class="page">
   <div class="page-header">
     <div><p class="eyebrow">OPERAÇÕES / VISÃO GERAL</p><h1>Visão geral financeira</h1><p class="muted">Atividade de liquidação, eventos aguardando publicação e integridade do livro-razão.</p></div>
-    <button type="button" class="refresh" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Atualizando…' : '↻ Refresh data' }}</button>
+    <button type="button" class="refresh" (click)="refresh()" [disabled]="busy()">{{ busy() ? 'Atualizando…' : '↻ Atualizar dados' }}</button>
   </div>
   <div class="snapshot">
     <span class="snapshot-dot" aria-hidden="true"></span>
@@ -53,13 +53,13 @@
       <div class="section-heading"><h2>Contas de clientes</h2><a routerLink="/accounts">Contas →</a></div>
       @if (accounts(); as result) {
         @if (result.ok) {
-          @for (account de result.value.items; track account.id) {
+          @for (account of result.value.items; track account.id) {
             <div class="account">
               <div class="account-info"><span class="account-icon" aria-hidden="true">▤</span><div><strong>{{ displayLabel(account.name) }}</strong><small>{{ account.active ? 'Ativa' : 'Inativa' }} · {{ account.currency }}</small></div></div>
               <strong class="amount">{{ money(account.balance) }}</strong>
             </div>
           } @empty { <p class="muted">Nenhuma conta de cliente encontrada.</p> }
-          @if (result.value.hasPróxima) { <p class="footnote">Exibindo as cinco primeiras contas.</p> }
+          @if (result.value.hasNext) { <p class="footnote">Exibindo as cinco primeiras contas.</p> }
         } @else { <p class="error" role="alert">Saldos das contas indisponíveis.</p> }
       } @else { <p class="muted" role="status">Carregando contas…</p> }
       <p class="footnote">Saldos oficiais do livro-razão; conta de compensação excluída.</p>
@@ -73,7 +73,7 @@
         @if (result.value.items.length) {
           <div class="table-scroll"><table>
             <thead><tr><th scope="col">ID do pagamento</th><th scope="col">Criado em</th><th scope="col">Valor</th><th scope="col">Situação</th></tr></thead>
-            <tbody>@for (payment de result.value.items; track payment.id) {
+            <tbody>@for (payment of result.value.items; track payment.id) {
               <tr><td class="identifier" [title]="payment.id">{{ payment.id }}</td><td>{{ payment.createdAt | date:'medium' }}</td><td class="amount">{{ money(payment.amount) }}</td><td><span class="status" [attr.data-status]="payment.status">{{ displayLabel(payment.status) }}</span></td></tr>
             }</tbody>
           </table></div>
