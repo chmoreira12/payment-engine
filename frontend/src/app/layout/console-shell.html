@@ -1,8 +1,8 @@
 <div class="console">
   <aside class="sidebar" [class.open]="menuOpen()">
-    <a class="brand" routerLink="/" (click)="menuOpen.set(false)"><span class="mark">PE</span><span>Payment Engine<small>OPERATIONS CONSOLE</small></span></a>
-    <p class="section-label">WORKSPACE</p>
-    <nav aria-label="Main navigation">
+    <a class="brand" routerLink="/" (click)="menuOpen.set(false)"><span class="mark">PE</span><span>Payment Engine<small>CONSOLE DE OPERAÇÕES</small></span></a>
+    <p class="section-label">ÁREA DE TRABALHO</p>
+    <nav aria-label="Navegação principal">
       @for (link of links; track link.path) {
         @if (!link.operatorOnly || auth.operator()) {
           <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
@@ -11,20 +11,20 @@
         }
       }
     </nav>
-    <div class="sidebar-footer"><span class="dot"></span><div>Local demonstration<small>Fictional accounts and funds</small></div></div>
+    <div class="sidebar-footer"><span class="dot"></span><div>Demonstração local<small>Contas e valores fictícios</small></div></div>
   </aside>
   <div class="workspace">
     <header>
       <div class="header-left">
-        <button class="menu" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Toggle navigation">☰</button>
-        <span class="environment">DEMO ENVIRONMENT</span>
+        <button class="menu" type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Alternar navegação">☰</button>
+        <span class="environment">AMBIENTE DE DEMONSTRAÇÃO</span>
       </div>
       <div class="session">
-        <div class="identity"><strong>{{ auth.session()?.subject }}</strong><small>{{ auth.operator() ? 'Operator' : 'Payment user' }}</small></div>
-        <button class="logout" (click)="logout()" type="button">Sign out</button>
+        <div class="identity"><strong>{{ auth.session()?.subject }}</strong><small>{{ auth.operator() ? 'Operador' : 'Usuário de pagamentos' }}</small></div>
+        <button class="logout" (click)="logout()" type="button">Sair</button>
       </div>
     </header>
     <main class="content"><router-outlet /></main>
-    <footer>Payment Engine · Distributed transaction processing · Portfolio project</footer>
+    <footer>Payment Engine · Processamento distribuído de transações · Projeto de portfólio</footer>
   </div>
 </div>

@@ -43,7 +43,7 @@ export class Login {
       error: (error: unknown) => {
         this.form.controls.password.reset();
         this.error.set(error instanceof HttpErrorResponse && error.status === 401
-          ? 'Invalid username or password.' : 'Authentication service unavailable. Please try again.');
+          ? 'Usuário ou senha inválidos.' : 'Serviço de autenticação indisponível. Tente novamente.');
       },
     });
   }

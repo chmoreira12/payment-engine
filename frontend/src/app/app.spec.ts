@@ -12,6 +12,6 @@ describe('App', () => {
     await TestBed.inject(Router).navigateByUrl('/dashboard');
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/login');
-    expect(fixture.nativeElement.textContent).toContain('Sign in');
+    expect(fixture.nativeElement.textContent).toContain('Entrar');
   });
 });

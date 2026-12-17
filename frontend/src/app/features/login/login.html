@@ -1,28 +1,28 @@
 <main class="login-page">
   <section class="intro">
     <div class="brand"><span class="mark" aria-hidden="true">PE</span> Payment Engine</div>
-    <p class="eyebrow">EVENT-DRIVEN FINANCIAL SYSTEMS</p>
-    <h1>Financial integrity.<br><span>Engineered to recover.</span></h1>
-    <p class="description">Explore a resilient payment engine with durable transactions, asynchronous events and observable settlement.</p>
-    <div class="diagram" aria-label="Payment service publishes to Kafka; transaction processor commits to the ledger.">
-      <span>Payment API</span><b aria-hidden="true">→</b><span>Kafka</span><b aria-hidden="true">→</b><span>Ledger</span>
+    <p class="eyebrow">SISTEMAS FINANCEIROS ORIENTADOS A EVENTOS</p>
+    <h1>Integridade financeira.<br><span>Projetado para se recuperar.</span></h1>
+    <p class="description">Explore um motor de pagamentos resiliente, com transações persistentes, eventos assíncronos e liquidação observável.</p>
+    <div class="diagram" aria-label="O serviço de pagamentos publica no Kafka; o processador registra no livro-razão.">
+      <span>API de pagamentos</span><b aria-hidden="true">→</b><span>Kafka</span><b aria-hidden="true">→</b><span>Livro-razão</span>
     </div>
-    <p class="disclaimer">Portfolio demonstration · Fictional accounts and funds</p>
+    <p class="disclaimer">Demonstração de portfólio · Contas e valores fictícios</p>
   </section>
   <section class="sign-in">
     <div class="panel">
-      <p class="eyebrow">OPERATIONS CONSOLE</p>
-      <h2>Sign in</h2>
-      <p class="muted">Use the credentials configured for your local demonstration.</p>
+      <p class="eyebrow">CONSOLE DE OPERAÇÕES</p>
+      <h2>Entrar</h2>
+      <p class="muted">Use as credenciais configuradas para sua demonstração local.</p>
       <form [formGroup]="form" (ngSubmit)="submit()">
-        <label for="username">Username</label>
-        <input id="username" formControlName="username" autocomplete="username" placeholder="Your demo username">
-        <label for="password">Password</label>
-        <input id="password" type="password" formControlName="password" autocomplete="current-password" placeholder="Enter password">
+        <label for="username">Usuário</label>
+        <input id="username" formControlName="username" autocomplete="username" placeholder="Seu usuário de demonstração">
+        <label for="password">Senha</label>
+        <input id="password" type="password" formControlName="password" autocomplete="current-password" placeholder="Digite a senha">
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        <button class="primary" type="submit" [disabled]="busy() || form.invalid">{{ busy() ? 'Signing in…' : 'Sign in' }} <span aria-hidden="true">→</span></button>
+        <button class="primary" type="submit" [disabled]="busy() || form.invalid">{{ busy() ? 'Entrando…' : 'Entrar' }} <span aria-hidden="true">→</span></button>
       </form>
-      <p class="security-note">Authenticated access · Short-lived session · No persistent token storage</p>
+      <p class="security-note">Acesso autenticado · Sessão de curta duração · Sem armazenamento persistente do token</p>
     </div>
   </section>
 </main>

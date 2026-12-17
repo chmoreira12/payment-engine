@@ -13,12 +13,12 @@ export class ConsoleShell {
   private readonly router = inject(Router);
   readonly menuOpen = signal(false);
   readonly links = [
-    { path: '/dashboard', label: 'Dashboard', icon: '◫', operatorOnly: true },
-    { path: '/transactions', label: 'Transactions', icon: '⇄', operatorOnly: false },
-    { path: '/accounts', label: 'Accounts & ledger', icon: '▤', operatorOnly: true },
-    { path: '/events', label: 'Event Monitor', icon: '⌁', operatorOnly: true },
-    { path: '/lab', label: 'Engineering Lab', icon: '◇', operatorOnly: true },
-    { path: '/infrastructure', label: 'Infrastructure', icon: '▦', operatorOnly: true },
+    { path: '/dashboard', label: 'Painel de controle', icon: '◫', operatorOnly: true },
+    { path: '/transactions', label: 'Transações', icon: '⇄', operatorOnly: false },
+    { path: '/accounts', label: 'Contas e livro-razão', icon: '▤', operatorOnly: true },
+    { path: '/events', label: 'Monitor de eventos', icon: '⌁', operatorOnly: true },
+    { path: '/lab', label: 'Laboratório de engenharia', icon: '◇', operatorOnly: true },
+    { path: '/infrastructure', label: 'Infraestrutura', icon: '▦', operatorOnly: true },
   ];
   logout(): void {
     this.auth.clear();
